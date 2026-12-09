@@ -1,5 +1,6 @@
 import surahData from "../data/surahs.json";
 import juzData from "../data/juzs.json";
+import mushafPagesData from "../data/mushaf-pages.json";
 
 export type Surah = {
   id: number;
@@ -12,34 +13,61 @@ export type Surah = {
 };
 
 export const SURAHS = surahData as Surah[];
+export const MUSHAF_PAGES = mushafPagesData as [number, number][];
 
-// Exact non-overlapping Madinah Mushaf page share per Surah (sums to exactly 604.0)
-const PAGE_SURAH_COUNTS = new Map<number, number>();
-for (const surah of SURAHS) {
-  for (let p = surah.pageStart; p <= surah.pageEnd; p += 1) {
-    PAGE_SURAH_COUNTS.set(p, (PAGE_SURAH_COUNTS.get(p) ?? 0) + 1);
-  }
-}
+const SURAH_BY_ID = new Map<number, Surah>(SURAHS.map((s) => [s.id, s]));
 
-export const SURAH_PAGE_WEIGHTS = new Map<number, number>(
-  SURAHS.map((surah) => {
-    let weight = 0;
-    for (let p = surah.pageStart; p <= surah.pageEnd; p += 1) {
-      weight += 1 / (PAGE_SURAH_COUNTS.get(p) ?? 1);
+// Precompute the exact Ayah segments on each of the 604 Madinah Mushaf pages
+type PageSegment = { surahId: number; startAyah: number; endAyah: number };
+const MUSHAF_PAGE_SEGMENTS: PageSegment[][] = MUSHAF_PAGES.map(([startS, startA], idx) => {
+  let endS: number;
+  let endA: number;
+  if (idx + 1 < MUSHAF_PAGES.length) {
+    const [nextS, nextA] = MUSHAF_PAGES[idx + 1];
+    if (nextA > 1) {
+      endS = nextS;
+      endA = nextA - 1;
+    } else {
+      endS = nextS - 1;
+      endA = SURAH_BY_ID.get(endS)!.verses;
     }
-    return [surah.id, weight];
-  }),
-);
+  } else {
+    endS = 114;
+    endA = SURAH_BY_ID.get(114)!.verses;
+  }
 
-export function estimateMushafPage(surahId: number, ayah: number): number {
+  const segments: PageSegment[] = [];
+  for (let s = startS; s <= endS; s += 1) {
+    const surah = SURAH_BY_ID.get(s)!;
+    segments.push({
+      surahId: s,
+      startAyah: s === startS ? startA : 1,
+      endAyah: s === endS ? endA : surah.verses,
+    });
+  }
+  return segments;
+});
+
+/**
+ * Exact Madinah Mushaf (Uthmani Hafs, 604 pages) page number for any Surah and Ayah.
+ */
+export function getMushafPage(surahId: number, ayah: number): number {
   const surah = getSurah(surahId);
-  const clamped = Math.min(surah.verses, Math.max(1, ayah));
-  if (clamped === surah.verses) return surah.pageEnd;
-  const span = surah.pageEnd - surah.pageStart;
-  return Math.min(
-    surah.pageEnd,
-    Math.max(surah.pageStart, Math.floor(surah.pageStart + (clamped / surah.verses) * span)),
-  );
+  const clamped = Math.min(surah.verses, Math.max(1, Math.floor(ayah)));
+  let lo = 0;
+  let hi = MUSHAF_PAGES.length - 1;
+  let ans = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [ms, ma] = MUSHAF_PAGES[mid];
+    if (ms < surahId || (ms === surahId && ma <= clamped)) {
+      ans = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return ans + 1;
 }
 export const JUZS = juzData as {
   number: number;
@@ -198,11 +226,25 @@ export function getOverallProgress(entries: ReadingEntry[]) {
       .every((surah) => surah.completed === surah.verses)
     && (surahs.find((surah) => surah.id === juz.endSurahId)?.completed ?? 0) >= juz.endAyah,
   ).length;
-  const calculatedPages = surahs.reduce((total, surah) => {
-    if (surah.completed <= 0) return total;
-    const weight = SURAH_PAGE_WEIGHTS.get(surah.id) ?? 0;
-    return total + (surah.completed / surah.verses) * weight;
-  }, 0);
+  const completedBySurah = new Map<number, number>(
+    surahs.map((surah) => [surah.id, surah.completed]),
+  );
+  let calculatedPages = 0;
+  for (const segments of MUSHAF_PAGE_SEGMENTS) {
+    let pageTotalAyahs = 0;
+    let pageCompletedAyahs = 0;
+    for (const seg of segments) {
+      const segCount = seg.endAyah - seg.startAyah + 1;
+      pageTotalAyahs += segCount;
+      const doneInSurah = completedBySurah.get(seg.surahId) ?? 0;
+      if (doneInSurah >= seg.startAyah) {
+        pageCompletedAyahs += Math.min(doneInSurah, seg.endAyah) - seg.startAyah + 1;
+      }
+    }
+    if (pageTotalAyahs > 0 && pageCompletedAyahs > 0) {
+      calculatedPages += pageCompletedAyahs / pageTotalAyahs;
+    }
+  }
   const pagesCompleted = Math.min(604, Math.round(calculatedPages));
   const totalMp3Minutes = entries.reduce((sum, entry) => sum + (entry.mp3Minutes ?? 0), 0);
 

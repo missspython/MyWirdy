@@ -30,9 +30,9 @@ import {
   buildYouTubeTimestampUrl,
   calculateMilestones,
   EMPTY_DATA,
-  estimateMushafPage,
   formatSecondsToTimestamp,
   getJuzSchedule,
+  getMushafPage,
   getOverallProgress,
   getPlanDay,
   getPortionTargets,
@@ -157,9 +157,7 @@ function App() {
 
   const sortedEntries = useMemo(
     () =>
-      [...data.readingEntries].sort(
-        (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
-      ),
+      [...data.readingEntries].sort((a, b) => b.date.localeCompare(a.date)),
     [data.readingEntries],
   );
   const lastEntry = sortedEntries[0];
@@ -260,11 +258,13 @@ function App() {
       return;
     }
 
+    const resolvedPage = pageVal ?? getMushafPage(surah.id, ayahVal);
+
     const entry: ReadingEntry = {
       id: newId(),
       surahId: surah.id,
       ayah: ayahVal,
-      page: pageVal,
+      page: resolvedPage,
       date: logDate,
       notes: logNotes.trim(),
     };
@@ -273,13 +273,12 @@ function App() {
     const nextEntries = [entry, ...data.readingEntries];
     const afterEarned = calculateMilestones(nextEntries).milestones.filter((m) => m.earned).length;
 
-    const pageDisplay = pageVal ?? estimateMushafPage(surah.id, ayahVal);
     update((current) => ({ ...current, readingEntries: nextEntries }));
     setActiveModal(null);
     setToastMessage(
       afterEarned > beforeEarned
-        ? `Saved ${surah.name} ${ayahVal} — you unlocked a new Gem milestone.`
-        : `Saved ${surah.name} ${ayahVal} · ${pageVal ? `Page ${pageVal}` : `Est. Page ${pageDisplay}`}.`,
+        ? `Saved ${surah.name} ${ayahVal} (Page ${resolvedPage}) — you unlocked a new Gem milestone.`
+        : `Saved ${surah.name} ${ayahVal} · Page ${resolvedPage}.`,
     );
   };
 
@@ -418,6 +417,11 @@ function App() {
         : `${Math.round(progress.percentage)}%`;
 
   const selectedLogSurah = getSurah(Number(logSurahId));
+  const parsedLogAyah = Number(logAyah);
+  const calculatedLogPage =
+    Number.isInteger(parsedLogAyah) && parsedLogAyah >= 1 && parsedLogAyah <= selectedLogSurah.verses
+      ? getMushafPage(selectedLogSurah.id, parsedLogAyah)
+      : selectedLogSurah.pageStart;
   const selectedAudioSurah = getSurah(Number(audioSurahId));
 
   return (
@@ -513,10 +517,8 @@ function App() {
                 <h2 className="location-serif" data-testid="text-current-location">
                   {getSurah(lastEntry.surahId).name} {lastEntry.ayah}
                 </h2>
-                <p className="stat-foot">
-                  {lastEntry.page
-                    ? `Page ${lastEntry.page}`
-                    : `Est. Page ${estimateMushafPage(lastEntry.surahId, lastEntry.ayah)}`}
+                <p className="stat-foot" data-testid="text-current-page">
+                  Page {lastEntry.page ?? getMushafPage(lastEntry.surahId, lastEntry.ayah)}
                 </p>
               </>
             ) : (
@@ -810,7 +812,7 @@ function App() {
                   max={604}
                   value={logPage}
                   onChange={(e) => setLogPage(e.target.value)}
-                  placeholder={`Auto (pages ${selectedLogSurah.pageStart}–${selectedLogSurah.pageEnd})`}
+                  placeholder={`Auto: Page ${calculatedLogPage}`}
                   data-testid="input-log-page"
                 />
               </label>
@@ -861,7 +863,7 @@ function App() {
                       <div>
                         <strong>{s.name} {entry.ayah}</strong>
                         <span>
-                          {entry.date}{entry.page ? ` · Page ${entry.page}` : ""}
+                          {entry.date} · Page {entry.page ?? getMushafPage(entry.surahId, entry.ayah)}
                         </span>
                       </div>
                       <button
