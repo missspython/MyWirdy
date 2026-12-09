@@ -12,6 +12,35 @@ export type Surah = {
 };
 
 export const SURAHS = surahData as Surah[];
+
+// Exact non-overlapping Madinah Mushaf page share per Surah (sums to exactly 604.0)
+const PAGE_SURAH_COUNTS = new Map<number, number>();
+for (const surah of SURAHS) {
+  for (let p = surah.pageStart; p <= surah.pageEnd; p += 1) {
+    PAGE_SURAH_COUNTS.set(p, (PAGE_SURAH_COUNTS.get(p) ?? 0) + 1);
+  }
+}
+
+export const SURAH_PAGE_WEIGHTS = new Map<number, number>(
+  SURAHS.map((surah) => {
+    let weight = 0;
+    for (let p = surah.pageStart; p <= surah.pageEnd; p += 1) {
+      weight += 1 / (PAGE_SURAH_COUNTS.get(p) ?? 1);
+    }
+    return [surah.id, weight];
+  }),
+);
+
+export function estimateMushafPage(surahId: number, ayah: number): number {
+  const surah = getSurah(surahId);
+  const clamped = Math.min(surah.verses, Math.max(1, ayah));
+  if (clamped === surah.verses) return surah.pageEnd;
+  const span = surah.pageEnd - surah.pageStart;
+  return Math.min(
+    surah.pageEnd,
+    Math.max(surah.pageStart, Math.floor(surah.pageStart + (clamped / surah.verses) * span)),
+  );
+}
 export const JUZS = juzData as {
   number: number;
   endSurahId: number;
@@ -169,7 +198,12 @@ export function getOverallProgress(entries: ReadingEntry[]) {
       .every((surah) => surah.completed === surah.verses)
     && (surahs.find((surah) => surah.id === juz.endSurahId)?.completed ?? 0) >= juz.endAyah,
   ).length;
-  const pagesCompleted = Math.max(0, ...entries.map((entry) => entry.page ?? 0));
+  const calculatedPages = surahs.reduce((total, surah) => {
+    if (surah.completed <= 0) return total;
+    const weight = SURAH_PAGE_WEIGHTS.get(surah.id) ?? 0;
+    return total + (surah.completed / surah.verses) * weight;
+  }, 0);
+  const pagesCompleted = Math.min(604, Math.round(calculatedPages));
   const totalMp3Minutes = entries.reduce((sum, entry) => sum + (entry.mp3Minutes ?? 0), 0);
 
   return {

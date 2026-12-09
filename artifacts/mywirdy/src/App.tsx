@@ -30,6 +30,7 @@ import {
   buildYouTubeTimestampUrl,
   calculateMilestones,
   EMPTY_DATA,
+  estimateMushafPage,
   formatSecondsToTimestamp,
   getJuzSchedule,
   getOverallProgress,
@@ -217,16 +218,14 @@ function App() {
     if (surah) {
       setLogSurahId(String(surah.id));
       setLogAyah(String(Math.min(surah.verses, Math.max(1, surah.completed || 1))));
-      setLogPage(String(surah.pageStart));
     } else if (lastEntry) {
       setLogSurahId(String(lastEntry.surahId));
       setLogAyah(String(lastEntry.ayah));
-      setLogPage(lastEntry.page ? String(lastEntry.page) : "");
     } else {
       setLogSurahId("1");
       setLogAyah("1");
-      setLogPage("1");
     }
+    setLogPage("");
     setLogDate(today);
     setLogNotes("");
     setActiveModal("log");
@@ -274,12 +273,13 @@ function App() {
     const nextEntries = [entry, ...data.readingEntries];
     const afterEarned = calculateMilestones(nextEntries).milestones.filter((m) => m.earned).length;
 
+    const pageDisplay = pageVal ?? estimateMushafPage(surah.id, ayahVal);
     update((current) => ({ ...current, readingEntries: nextEntries }));
     setActiveModal(null);
     setToastMessage(
       afterEarned > beforeEarned
         ? `Saved ${surah.name} ${ayahVal} — you unlocked a new Gem milestone.`
-        : `Saved ${surah.name} ${ayahVal}${pageVal ? ` · Page ${pageVal}` : ""}.`,
+        : `Saved ${surah.name} ${ayahVal} · ${pageVal ? `Page ${pageVal}` : `Est. Page ${pageDisplay}`}.`,
     );
   };
 
@@ -514,7 +514,9 @@ function App() {
                   {getSurah(lastEntry.surahId).name} {lastEntry.ayah}
                 </h2>
                 <p className="stat-foot">
-                  {lastEntry.page ? `Page ${lastEntry.page}` : `${progress.completedAyahs.toLocaleString()} Ayahs read`}
+                  {lastEntry.page
+                    ? `Page ${lastEntry.page}`
+                    : `Est. Page ${estimateMushafPage(lastEntry.surahId, lastEntry.ayah)}`}
                 </p>
               </>
             ) : (
@@ -760,7 +762,7 @@ function App() {
         <DialogContent className="j-modal" data-testid="dialog-log-progress">
           <DialogTitle className="j-modal-title">Log Reading Progress</DialogTitle>
           <DialogDescription className="j-modal-desc">
-            Save your current Surah, Ayah, and optional Madinah Mushaf page.
+            Select your Surah and Ayah. Mushaf page is optional — pages read are calculated automatically.
           </DialogDescription>
 
           <form className="j-form" onSubmit={handleSaveReading}>
@@ -774,7 +776,6 @@ function App() {
                     setLogSurahId(e.target.value);
                     const s = progress.surahs.find((item) => item.id === nextId);
                     setLogAyah(String(s && s.completed > 0 ? s.completed : 1));
-                    if (s) setLogPage(String(s.pageStart));
                   }}
                   data-testid="select-log-surah"
                 >
@@ -802,14 +803,14 @@ function App() {
 
             <div className="j-form-2">
               <label className="j-field">
-                <span>Mushaf Page (1–604)</span>
+                <span>Mushaf Page (optional)</span>
                 <input
                   type="number"
                   min={1}
                   max={604}
                   value={logPage}
                   onChange={(e) => setLogPage(e.target.value)}
-                  placeholder={`${selectedLogSurah.pageStart}–${selectedLogSurah.pageEnd}`}
+                  placeholder={`Auto (pages ${selectedLogSurah.pageStart}–${selectedLogSurah.pageEnd})`}
                   data-testid="input-log-page"
                 />
               </label>
