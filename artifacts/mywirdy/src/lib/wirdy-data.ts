@@ -12,7 +12,70 @@ export type Surah = {
 };
 
 export const SURAHS = surahData as Surah[];
-export const JUZS = juzData as { number: number; endSurahId: number; endAyah: number }[];
+export const JUZS = juzData as {
+  number: number;
+  endSurahId: number;
+  endAyah: number;
+  verseCount: number;
+}[];
+
+export type JuzRange = {
+  number: number;
+  startSurahId: number;
+  startSurahName: string;
+  startAyah: number;
+  endSurahId: number;
+  endSurahName: string;
+  endAyah: number;
+  verseCount: number;
+  title: string;
+  rangeLabel: string;
+};
+
+export function getJuzSchedule(): JuzRange[] {
+  return JUZS.map((juz, index) => {
+    let startSurahId = 1;
+    let startAyah = 1;
+    if (index > 0) {
+      const prev = JUZS[index - 1];
+      const prevSurah = getSurah(prev.endSurahId);
+      if (prev.endAyah < prevSurah.verses) {
+        startSurahId = prev.endSurahId;
+        startAyah = prev.endAyah + 1;
+      } else {
+        startSurahId = prev.endSurahId + 1;
+        startAyah = 1;
+      }
+    }
+    const startSurah = getSurah(startSurahId);
+    const endSurah = getSurah(juz.endSurahId);
+    const paddedEnd = String(endSurah.id).padStart(2, "0");
+    const paddedStart = String(startSurah.id).padStart(2, "0");
+    const title =
+      startSurahId === juz.endSurahId
+        ? `${startSurah.name} (${paddedStart})`
+        : juz.number === 1
+          ? `Al-Fatihah & Al-Baqarah (${paddedEnd})`
+          : `${startSurah.name} (${paddedStart}) – ${endSurah.name} (${paddedEnd})`;
+    const rangeLabel =
+      startSurahId === juz.endSurahId
+        ? `${startSurah.name} ${startAyah}–${juz.endAyah}`
+        : `${startSurah.name} ${startAyah} – ${endSurah.name} ${juz.endAyah}`;
+
+    return {
+      number: juz.number,
+      startSurahId,
+      startSurahName: startSurah.name,
+      startAyah,
+      endSurahId: juz.endSurahId,
+      endSurahName: endSurah.name,
+      endAyah: juz.endAyah,
+      verseCount: juz.verseCount,
+      title,
+      rangeLabel,
+    };
+  });
+}
 export const TOTAL_AYAHS = SURAHS.reduce((total, surah) => total + surah.verses, 0);
 export const PORTION_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 export const DEFAULT_PORTIONS = [4, 4, 4, 4, 4];
