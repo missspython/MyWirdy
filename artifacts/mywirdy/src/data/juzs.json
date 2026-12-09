@@ -1,0 +1,242 @@
+[
+  {
+    "number": 1,
+    "endSurahId": 2,
+    "endAyah": 141,
+    "firstVerseId": 1,
+    "lastVerseId": 148,
+    "verseCount": 148
+  },
+  {
+    "number": 2,
+    "endSurahId": 2,
+    "endAyah": 252,
+    "firstVerseId": 149,
+    "lastVerseId": 259,
+    "verseCount": 111
+  },
+  {
+    "number": 3,
+    "endSurahId": 3,
+    "endAyah": 92,
+    "firstVerseId": 260,
+    "lastVerseId": 385,
+    "verseCount": 126
+  },
+  {
+    "number": 4,
+    "endSurahId": 4,
+    "endAyah": 23,
+    "firstVerseId": 386,
+    "lastVerseId": 516,
+    "verseCount": 131
+  },
+  {
+    "number": 5,
+    "endSurahId": 4,
+    "endAyah": 147,
+    "firstVerseId": 517,
+    "lastVerseId": 640,
+    "verseCount": 124
+  },
+  {
+    "number": 6,
+    "endSurahId": 5,
+    "endAyah": 81,
+    "firstVerseId": 641,
+    "lastVerseId": 750,
+    "verseCount": 110
+  },
+  {
+    "number": 7,
+    "endSurahId": 6,
+    "endAyah": 110,
+    "firstVerseId": 751,
+    "lastVerseId": 899,
+    "verseCount": 149
+  },
+  {
+    "number": 8,
+    "endSurahId": 7,
+    "endAyah": 87,
+    "firstVerseId": 900,
+    "lastVerseId": 1041,
+    "verseCount": 142
+  },
+  {
+    "number": 9,
+    "endSurahId": 8,
+    "endAyah": 40,
+    "firstVerseId": 1042,
+    "lastVerseId": 1200,
+    "verseCount": 159
+  },
+  {
+    "number": 10,
+    "endSurahId": 9,
+    "endAyah": 92,
+    "firstVerseId": 1201,
+    "lastVerseId": 1327,
+    "verseCount": 127
+  },
+  {
+    "number": 11,
+    "endSurahId": 11,
+    "endAyah": 5,
+    "firstVerseId": 1328,
+    "lastVerseId": 1478,
+    "verseCount": 151
+  },
+  {
+    "number": 12,
+    "endSurahId": 12,
+    "endAyah": 52,
+    "firstVerseId": 1479,
+    "lastVerseId": 1648,
+    "verseCount": 170
+  },
+  {
+    "number": 13,
+    "endSurahId": 14,
+    "endAyah": 52,
+    "firstVerseId": 1649,
+    "lastVerseId": 1802,
+    "verseCount": 154
+  },
+  {
+    "number": 14,
+    "endSurahId": 16,
+    "endAyah": 128,
+    "firstVerseId": 1803,
+    "lastVerseId": 2029,
+    "verseCount": 227
+  },
+  {
+    "number": 15,
+    "endSurahId": 18,
+    "endAyah": 74,
+    "firstVerseId": 2030,
+    "lastVerseId": 2214,
+    "verseCount": 185
+  },
+  {
+    "number": 16,
+    "endSurahId": 20,
+    "endAyah": 135,
+    "firstVerseId": 2215,
+    "lastVerseId": 2483,
+    "verseCount": 269
+  },
+  {
+    "number": 17,
+    "endSurahId": 22,
+    "endAyah": 78,
+    "firstVerseId": 2484,
+    "lastVerseId": 2673,
+    "verseCount": 190
+  },
+  {
+    "number": 18,
+    "endSurahId": 25,
+    "endAyah": 20,
+    "firstVerseId": 2674,
+    "lastVerseId": 2875,
+    "verseCount": 202
+  },
+  {
+    "number": 19,
+    "endSurahId": 27,
+    "endAyah": 55,
+    "firstVerseId": 2876,
+    "lastVerseId": 3214,
+    "verseCount": 339
+  },
+  {
+    "number": 20,
+    "endSurahId": 29,
+    "endAyah": 45,
+    "firstVerseId": 3215,
+    "lastVerseId": 3385,
+    "verseCount": 171
+  },
+  {
+    "number": 21,
+    "endSurahId": 33,
+    "endAyah": 30,
+    "firstVerseId": 3386,
+    "lastVerseId": 3563,
+    "verseCount": 178
+  },
+  {
+    "number": 22,
+    "endSurahId": 36,
+    "endAyah": 27,
+    "firstVerseId": 3564,
+    "lastVerseId": 3732,
+    "verseCount": 169
+  },
+  {
+    "number": 23,
+    "endSurahId": 39,
+    "endAyah": 31,
+    "firstVerseId": 3733,
+    "lastVerseId": 4089,
+    "verseCount": 357
+  },
+  {
+    "number": 24,
+    "endSurahId": 41,
+    "endAyah": 46,
+    "firstVerseId": 4090,
+    "lastVerseId": 4264,
+    "verseCount": 175
+  },
+  {
+    "number": 25,
+    "endSurahId": 45,
+    "endAyah": 37,
+    "firstVerseId": 4265,
+    "lastVerseId": 4510,
+    "verseCount": 246
+  },
+  {
+    "number": 26,
+    "endSurahId": 51,
+    "endAyah": 30,
+    "firstVerseId": 4511,
+    "lastVerseId": 4705,
+    "verseCount": 195
+  },
+  {
+    "number": 27,
+    "endSurahId": 57,
+    "endAyah": 29,
+    "firstVerseId": 4706,
+    "lastVerseId": 5104,
+    "verseCount": 399
+  },
+  {
+    "number": 28,
+    "endSurahId": 66,
+    "endAyah": 12,
+    "firstVerseId": 5105,
+    "lastVerseId": 5241,
+    "verseCount": 137
+  },
+  {
+    "number": 29,
+    "endSurahId": 77,
+    "endAyah": 50,
+    "firstVerseId": 5242,
+    "lastVerseId": 5672,
+    "verseCount": 431
+  },
+  {
+    "number": 30,
+    "endSurahId": 114,
+    "endAyah": 6,
+    "firstVerseId": 5673,
+    "lastVerseId": 6236,
+    "verseCount": 564
+  }
+]

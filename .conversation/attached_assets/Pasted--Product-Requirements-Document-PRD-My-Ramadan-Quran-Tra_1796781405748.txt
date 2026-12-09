@@ -1,0 +1,498 @@
+# Product Requirements Document (PRD)
+## My Ramadan Quran Tracker
+
+**Product type:** Responsive website / web application  
+**Primary purpose:** Help Muslims record, resume, and track their daily Quran reading throughout Ramadan.  
+**Target audience:** Muslims who read the Quran using a physical Mushaf, YouTube recitations, or MP3 audio.  
+**Platform:** Mobile-first responsive web app, also usable on desktop.  
+**Design philosophy:** Simple, peaceful, welcoming, modern, accessible, and encouraging.
+
+---
+
+## 1. Product Vision
+
+Create a simple digital companion that helps users keep track of their Quran reading during Ramadan.
+
+Users should be able to:
+- Record the Surah and Ayah where they stopped reading.
+- Record the corresponding Madinah Mushaf page number.
+- Save the exact YouTube video timestamp where they paused a recitation.
+- Save the exact MP3/audio timestamp where they stopped listening.
+- Track completion progress for every Surah.
+- Follow a daily Quran reading goal.
+- Receive encouraging messages and celebrate meaningful milestones.
+
+The experience should make it easy to return to reading without having to remember where the user stopped.
+
+**Core idea:** Open the app, see where you left off, record your progress, and continue your Quran journey.
+
+---
+
+## 2. Core Features
+
+### A. Reading Tracker — Record Where I Stopped
+
+The main feature of the application.
+
+Users can record their reading position with the following information:
+
+| Field | Description |
+|---|---|
+| Surah | Select from all 114 Surahs |
+| Ayah | Select the last Ayah read |
+| Page number | Record the Madinah Mushaf page (1–604) |
+| Date | Automatically record the date of the entry |
+| Notes | Optional personal note |
+
+**User experience:**
+1. User opens the reading tracker.
+2. Selects a Surah.
+3. Selects the last Ayah read.
+4. Enters the Mushaf page number.
+5. Saves the reading entry.
+6. The dashboard updates the user's progress.
+
+The app should make it easy to update the latest reading position without requiring the user to fill in every field each time.
+
+**Important:** Store the reading position as a specific Surah and Ayah. Page number is an additional reference, not a replacement for the Surah and Ayah.
+
+### B. Independent Audio Bookmarks
+
+Users may listen to Quran recitation while following along in a physical Mushaf. They may also listen without reading.
+
+The application should support two separate audio bookmark types.
+
+**1. YouTube Bookmark**
+
+Allow users to save:
+- YouTube video URL.
+- Qari / reciter name (optional).
+- Surah being recited.
+- Ayah where they stopped (optional).
+- Video timestamp where they paused (hours, minutes, seconds).
+- Optional note.
+
+Example:
+
+- Reciter: Mishary Alafasy
+- Surah: Al-Baqarah
+- Video timestamp: 01:24:35
+- Ayah: 100
+
+Provide a button to reopen the YouTube video at the saved timestamp, using YouTube's supported timestamp URL format where possible.
+
+**2. MP3 / Audio Bookmark**
+
+Allow users to save:
+- Audio file name or audio source.
+- Reciter name (optional).
+- Surah.
+- Ayah (optional).
+- Audio timestamp where they stopped.
+- Optional note.
+
+Example:
+
+- Reciter: Abdul Rahman Al-Sudais
+- Surah: Al-Baqarah
+- Audio timestamp: 00:45:20
+
+Provide a way to reopen the saved audio source and resume from the recorded position when technically supported.
+
+**Important distinction:** YouTube bookmarks, MP3 bookmarks, and physical Mushaf reading positions must be independent. Updating one must never automatically overwrite another.
+
+For the initial version, users can manually enter timestamps. Automatic synchronisation with external YouTube or MP3 playback is not required.
+
+### C. Surah Progress Dashboard
+
+Display all 114 Surahs in Quran order.
+
+Each Surah should have:
+- Surah number.
+- Surah name.
+- Total number of Ayahs.
+- Last recorded Ayah.
+- Completion percentage.
+- A visual progress bar.
+
+Calculate progress using:
+
+`Completed Ayahs ÷ Total Ayahs × 100`
+
+Example:
+
+**Al-Baqarah**
+- Total Ayahs: 286
+- Completed: 100
+- Remaining: 186
+- Progress: 34.97%
+
+Display a progress bar representing the percentage completed.
+
+Users should be able to see at a glance:
+- Which Surahs they have started.
+- Which Surahs they have completed.
+- Which Surahs they have not started.
+- How much remains in each Surah.
+
+Selecting a Surah should open its reading details and allow the user to update their progress.
+
+**Completion rules:**
+- Not started: 0%.
+- In progress: More than 0% and less than 100%.
+- Completed: 100%.
+
+Do not count an Ayah twice if the user updates an existing reading position.
+
+### D. Overall Quran Progress
+
+Show the user's progress across the entire Quran.
+
+Display:
+- Total Quran completion percentage.
+- Total Ayahs completed.
+- Total Ayahs remaining.
+- Total pages completed, where page tracking is available.
+- Number of Surahs completed.
+- Number of Surahs remaining.
+
+Use the standard Surah/Ayah dataset for the Ayah-based progress calculation, and the 604-page Madinah Mushaf for page-based tracking.
+
+Avoid adding the two progress measurements together. They represent different ways of tracking the same reading journey.
+
+### E. Ramadan Reading Goal — 30-Day Khatam
+
+Provide an optional Ramadan reading goal to help users complete the Quran in 30 days.
+
+**Traditional daily reading structure:**
+
+- Fajr: 4 pages
+- Dhuhr: 4 pages
+- Asr: 4 pages
+- Maghrib: 4 pages
+- Isha: 4 pages
+
+Total: 20 pages per day.
+
+The commonly used 20-pages-per-day approach gives approximately 600 pages over 30 days.
+
+However, the Madinah Mushaf contains 604 pages.
+
+**Exact 604-page distribution:**
+
+- 26 days: 20 pages.
+- 4 days: 21 pages.
+- Total: 604 pages.
+
+The four additional pages should be distributed across four selected days, with the extra page included in a daily Salah allocation.
+
+The application should:
+- Display the daily page target.
+- Display the five Salah reading portions.
+- Allow users to mark each portion as completed.
+- Show daily completion.
+- Update overall reading progress.
+- Allow users to customise their daily targets.
+
+Do not assume that every Juz begins and ends at exactly 20 pages. The page-based schedule is a practical reading target, while Juz boundaries are a separate Quran division.
+
+### F. Motivational Messages and Reading Streaks
+
+Encourage users to maintain consistency without making them feel guilty if they miss a day.
+
+**Streak functionality:**
+- Track consecutive days with at least one saved reading session.
+- Display the current streak.
+- Display the longest streak.
+- Celebrate meaningful reading milestones.
+
+**Example motivational messages:**
+- "A little progress is still progress. Keep going."
+- "Welcome back. Continue from where you left off."
+- "One step at a time, one Ayah at a time."
+- "Your consistency matters. Keep building your daily wird."
+- "You've completed another part of your Quran journey."
+
+Messages should be positive, gentle, and respectful.
+
+Avoid:
+- Guilt-inducing messages.
+- Shaming users for missed days.
+- Negative language.
+- Competitive leaderboards.
+
+A missed day should not erase the user's saved Quran progress.
+
+### G. Gems and Milestone Rewards
+
+Introduce small visual rewards called **Gems** to celebrate reading milestones.
+
+Gems are symbolic achievements, not currency or something users can purchase.
+
+Possible milestones:
+
+| Achievement | Reward |
+|---|---|
+| First reading entry saved | 1 Gem |
+| First Surah completed | 1 Gem |
+| 5 Surahs completed | 2 Gems |
+| 10 Surahs completed | 3 Gems |
+| 15 Juz completed | 5 Gems |
+| 50% Quran completion | Special Gem |
+| 75% Quran completion | Special Gem |
+| 100% Quran completion | Completion Gem |
+
+The rewards should celebrate progress without becoming the main focus of the application.
+
+Do not reward repeated saving of the same reading entry.
+
+---
+
+## 3. Main Application Pages
+
+### Page 1 — Home Dashboard
+
+The home page should show:
+
+- Welcome message.
+- Current Ramadan day, if a Ramadan date range has been configured.
+- Overall Quran progress.
+- Current reading streak.
+- Gems collected.
+- Today's reading goal.
+- Five Salah reading portions.
+- Last saved reading position.
+- Quick action to update reading progress.
+
+The most important action should be immediately visible: **Continue Reading / Update Progress**.
+
+### Page 2 — My Reading Tracker
+
+A dedicated page for recording reading sessions.
+
+Include:
+- Surah selector.
+- Ayah selector.
+- Mushaf page number.
+- Date.
+- Optional notes.
+- Save button.
+- Reading history.
+
+### Page 3 — My Quran Progress
+
+Display all 114 Surahs in a clean, searchable list.
+
+Each Surah should display:
+- Number and name.
+- Ayah count.
+- Completion percentage.
+- Progress bar.
+- Reading status.
+
+Allow users to filter:
+- All Surahs.
+- Not started.
+- In progress.
+- Completed.
+
+### Page 4 — My Audio Bookmarks
+
+Separate sections for:
+
+**YouTube**
+- Saved video.
+- Reciter.
+- Surah.
+- Timestamp.
+- Resume button.
+
+**MP3 / Audio**
+- Saved audio source.
+- Reciter.
+- Surah.
+- Timestamp.
+- Resume button.
+
+### Page 5 — My Achievements
+
+Display:
+- Current streak.
+- Longest streak.
+- Total gems.
+- Completed Surahs.
+- Reading milestones.
+- Quran completion milestone.
+
+Keep this page optional and secondary to the reading experience.
+
+---
+
+## 4. Quran Data Requirements
+
+The application must contain all 114 Surahs, with accurate:
+- Surah numbers.
+- Arabic names where available.
+- Recognised transliterated names.
+- Total Ayah counts.
+
+Use the supplied 114-Surah reference list as the initial data reference, then validate it against a reliable Quran data source before implementation.
+
+Do not manually invent missing Quran metadata.
+
+The application should use the Madinah Mushaf's 604-page structure for page tracking and the correct Surah/Ayah metadata for progress calculations.
+
+Where a Quran data API is used, preserve source attribution and follow its usage requirements.
+
+---
+
+## 5. Data Storage and User Privacy
+
+The first version should be simple and usable without mandatory registration.
+
+Requirements:
+- Users can use the app as guests.
+- Reading progress should remain saved after refreshing or reopening the browser.
+- Reading history should be preserved.
+- Audio bookmarks should be saved independently.
+- Do not share users' reading activity publicly.
+- Do not expose personal notes or bookmarks.
+- Provide a way to export or back up user data if feasible.
+
+Prefer local-first storage for the initial version.
+
+Clearly explain that clearing browser data or using another device may affect locally stored progress unless the user has exported or backed it up.
+
+---
+
+## 6. Accessibility Requirements — WCAG 2.2 AA
+
+Accessibility must be considered from the beginning, not added as an afterthought.
+
+**Visual accessibility**
+- Maintain sufficient text and interface contrast.
+- Use readable font sizes.
+- Support browser zoom and text resizing.
+- Never communicate progress using colour alone.
+- Use clear visual labels and progress indicators.
+
+**Keyboard accessibility**
+- All interactive elements must be usable with a keyboard.
+- Provide visible focus indicators.
+- Maintain a logical tab order.
+- Avoid keyboard traps.
+
+**Screen-reader accessibility**
+- Use semantic HTML.
+- Use a logical heading hierarchy.
+- Give every form field an accessible label.
+- Provide accessible names for icon-only buttons.
+- Ensure progress bars expose their values and labels to assistive technology.
+- Announce important save confirmations and progress updates appropriately.
+
+**Interaction accessibility**
+- Use sufficiently large touch targets.
+- Avoid interactions that require precise mouse movement.
+- Provide clear error messages and instructions.
+- Do not rely on drag-and-drop as the only interaction method.
+
+**Arabic and Quran content**
+- Support right-to-left Arabic text where displayed.
+- Use appropriate Arabic fonts.
+- Preserve correct Arabic text direction and readability.
+- Ensure Arabic and English content can coexist without layout problems.
+
+Aim for WCAG 2.2 Level AA conformance.
+
+---
+
+## 7. Design Direction
+
+The visual experience should feel:
+
+- Peaceful.
+- Warm.
+- Modern.
+- Minimal.
+- Comfortable for daily use.
+- Respectful of the Quran.
+
+Avoid generic admin dashboards, cluttered layouts, excessive decorations, and overly playful gamification.
+
+Suggested visual direction:
+- Warm ivory backgrounds.
+- Deep olive or forest-green accents.
+- Muted sage secondary colours.
+- Dark, readable text.
+- Soft cards and subtle borders.
+- Calm progress bars.
+- Beautiful, legible Arabic typography.
+
+The interface should work particularly well on mobile because users may update their progress immediately after Salah.
+
+---
+
+## 8. MVP — Minimum Viable Product
+
+The first working version should prioritise the following:
+
+**Must have**
+1. All 114 Surahs and their Ayah counts.
+2. Reading tracker for Surah, Ayah, and page number.
+3. Independent YouTube bookmarks with timestamps.
+4. Independent MP3/audio bookmarks with timestamps.
+5. Individual Surah progress bars.
+6. Overall Quran completion percentage.
+7. Ramadan 30-day reading goal based on 604 pages.
+8. Five Salah reading portions.
+9. Streak tracking and encouraging messages.
+10. Gems for meaningful milestones.
+11. Persistent storage.
+12. WCAG 2.2 AA accessibility considerations.
+
+**Can be added later**
+- User accounts and cloud synchronisation.
+- Automatic YouTube playback synchronisation.
+- Automatic MP3 playback synchronisation.
+- Quran text and translation display.
+- Advanced reading statistics.
+- Multiple Khatam plans.
+- Additional achievement types.
+
+Keep the first release focused on helping users record, resume, and complete their Quran reading journey.
+
+---
+
+## 9. Acceptance Criteria
+
+The application is ready for its first release when:
+
+- A user can select any of the 114 Surahs.
+- A user can record and update their last-read Ayah and page.
+- A user can save a YouTube video and its timestamp.
+- A user can save an MP3/audio bookmark and its timestamp.
+- Updating one bookmark does not alter another.
+- Every Surah displays an accurate completion percentage.
+- The overall Quran progress updates when reading progress changes.
+- A completed Surah displays 100%.
+- The 604-page reading plan accounts for all 604 pages over 30 days.
+- Users can record completion of their five daily reading portions.
+- Reading streaks and milestone rewards update correctly.
+- Progress remains saved after a browser refresh.
+- The application is responsive and usable with a keyboard and screen reader.
+
+---
+
+## 10. Product Success
+
+The main measure of success is whether users can comfortably return to their Quran reading without losing track of where they stopped.
+
+Success means:
+- Users can save their reading position quickly.
+- Users can resume audio from their saved timestamps.
+- Users can understand their progress across all 114 Surahs.
+- Users can follow a manageable Ramadan reading goal.
+- Users feel encouraged rather than pressured.
+- The experience is accessible and comfortable across devices.
+
+**Product principle: Make it easier to stay connected to your Quran reading, one session at a time.**

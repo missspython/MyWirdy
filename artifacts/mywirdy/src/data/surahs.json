@@ -1,0 +1,1028 @@
+[
+  {
+    "id": 1,
+    "name": "Al-Fatihah",
+    "arabic": "الفاتحة",
+    "verses": 7,
+    "pageStart": 1,
+    "pageEnd": 1,
+    "translation": "The Opener"
+  },
+  {
+    "id": 2,
+    "name": "Al-Baqarah",
+    "arabic": "البقرة",
+    "verses": 286,
+    "pageStart": 2,
+    "pageEnd": 49,
+    "translation": "The Cow"
+  },
+  {
+    "id": 3,
+    "name": "Ali 'Imran",
+    "arabic": "آل عمران",
+    "verses": 200,
+    "pageStart": 50,
+    "pageEnd": 76,
+    "translation": "Family of Imran"
+  },
+  {
+    "id": 4,
+    "name": "An-Nisa",
+    "arabic": "النساء",
+    "verses": 176,
+    "pageStart": 77,
+    "pageEnd": 106,
+    "translation": "The Women"
+  },
+  {
+    "id": 5,
+    "name": "Al-Ma'idah",
+    "arabic": "المائدة",
+    "verses": 120,
+    "pageStart": 106,
+    "pageEnd": 127,
+    "translation": "The Table Spread"
+  },
+  {
+    "id": 6,
+    "name": "Al-An'am",
+    "arabic": "الأنعام",
+    "verses": 165,
+    "pageStart": 128,
+    "pageEnd": 150,
+    "translation": "The Cattle"
+  },
+  {
+    "id": 7,
+    "name": "Al-A'raf",
+    "arabic": "الأعراف",
+    "verses": 206,
+    "pageStart": 151,
+    "pageEnd": 176,
+    "translation": "The Heights"
+  },
+  {
+    "id": 8,
+    "name": "Al-Anfal",
+    "arabic": "الأنفال",
+    "verses": 75,
+    "pageStart": 177,
+    "pageEnd": 186,
+    "translation": "The Spoils of War"
+  },
+  {
+    "id": 9,
+    "name": "At-Tawbah",
+    "arabic": "التوبة",
+    "verses": 129,
+    "pageStart": 187,
+    "pageEnd": 207,
+    "translation": "The Repentance"
+  },
+  {
+    "id": 10,
+    "name": "Yunus",
+    "arabic": "يونس",
+    "verses": 109,
+    "pageStart": 208,
+    "pageEnd": 221,
+    "translation": "Jonah"
+  },
+  {
+    "id": 11,
+    "name": "Hud",
+    "arabic": "هود",
+    "verses": 123,
+    "pageStart": 221,
+    "pageEnd": 235,
+    "translation": "Hud"
+  },
+  {
+    "id": 12,
+    "name": "Yusuf",
+    "arabic": "يوسف",
+    "verses": 111,
+    "pageStart": 235,
+    "pageEnd": 248,
+    "translation": "Joseph"
+  },
+  {
+    "id": 13,
+    "name": "Ar-Ra'd",
+    "arabic": "الرعد",
+    "verses": 43,
+    "pageStart": 249,
+    "pageEnd": 255,
+    "translation": "The Thunder"
+  },
+  {
+    "id": 14,
+    "name": "Ibrahim",
+    "arabic": "ابراهيم",
+    "verses": 52,
+    "pageStart": 255,
+    "pageEnd": 261,
+    "translation": "Abraham"
+  },
+  {
+    "id": 15,
+    "name": "Al-Hijr",
+    "arabic": "الحجر",
+    "verses": 99,
+    "pageStart": 262,
+    "pageEnd": 267,
+    "translation": "The Rocky Tract"
+  },
+  {
+    "id": 16,
+    "name": "An-Nahl",
+    "arabic": "النحل",
+    "verses": 128,
+    "pageStart": 267,
+    "pageEnd": 281,
+    "translation": "The Bee"
+  },
+  {
+    "id": 17,
+    "name": "Al-Isra",
+    "arabic": "الإسراء",
+    "verses": 111,
+    "pageStart": 282,
+    "pageEnd": 293,
+    "translation": "The Night Journey"
+  },
+  {
+    "id": 18,
+    "name": "Al-Kahf",
+    "arabic": "الكهف",
+    "verses": 110,
+    "pageStart": 293,
+    "pageEnd": 304,
+    "translation": "The Cave"
+  },
+  {
+    "id": 19,
+    "name": "Maryam",
+    "arabic": "مريم",
+    "verses": 98,
+    "pageStart": 305,
+    "pageEnd": 312,
+    "translation": "Mary"
+  },
+  {
+    "id": 20,
+    "name": "Taha",
+    "arabic": "طه",
+    "verses": 135,
+    "pageStart": 312,
+    "pageEnd": 321,
+    "translation": "Ta-Ha"
+  },
+  {
+    "id": 21,
+    "name": "Al-Anbya",
+    "arabic": "الأنبياء",
+    "verses": 112,
+    "pageStart": 322,
+    "pageEnd": 331,
+    "translation": "The Prophets"
+  },
+  {
+    "id": 22,
+    "name": "Al-Hajj",
+    "arabic": "الحج",
+    "verses": 78,
+    "pageStart": 332,
+    "pageEnd": 341,
+    "translation": "The Pilgrimage"
+  },
+  {
+    "id": 23,
+    "name": "Al-Mu'minun",
+    "arabic": "المؤمنون",
+    "verses": 118,
+    "pageStart": 342,
+    "pageEnd": 349,
+    "translation": "The Believers"
+  },
+  {
+    "id": 24,
+    "name": "An-Nur",
+    "arabic": "النور",
+    "verses": 64,
+    "pageStart": 350,
+    "pageEnd": 359,
+    "translation": "The Light"
+  },
+  {
+    "id": 25,
+    "name": "Al-Furqan",
+    "arabic": "الفرقان",
+    "verses": 77,
+    "pageStart": 359,
+    "pageEnd": 366,
+    "translation": "The Criterion"
+  },
+  {
+    "id": 26,
+    "name": "Ash-Shu'ara",
+    "arabic": "الشعراء",
+    "verses": 227,
+    "pageStart": 367,
+    "pageEnd": 376,
+    "translation": "The Poets"
+  },
+  {
+    "id": 27,
+    "name": "An-Naml",
+    "arabic": "النمل",
+    "verses": 93,
+    "pageStart": 377,
+    "pageEnd": 385,
+    "translation": "The Ant"
+  },
+  {
+    "id": 28,
+    "name": "Al-Qasas",
+    "arabic": "القصص",
+    "verses": 88,
+    "pageStart": 385,
+    "pageEnd": 396,
+    "translation": "The Stories"
+  },
+  {
+    "id": 29,
+    "name": "Al-'Ankabut",
+    "arabic": "العنكبوت",
+    "verses": 69,
+    "pageStart": 396,
+    "pageEnd": 404,
+    "translation": "The Spider"
+  },
+  {
+    "id": 30,
+    "name": "Ar-Rum",
+    "arabic": "الروم",
+    "verses": 60,
+    "pageStart": 404,
+    "pageEnd": 410,
+    "translation": "The Romans"
+  },
+  {
+    "id": 31,
+    "name": "Luqman",
+    "arabic": "لقمان",
+    "verses": 34,
+    "pageStart": 411,
+    "pageEnd": 414,
+    "translation": "Luqman"
+  },
+  {
+    "id": 32,
+    "name": "As-Sajdah",
+    "arabic": "السجدة",
+    "verses": 30,
+    "pageStart": 415,
+    "pageEnd": 417,
+    "translation": "The Prostration"
+  },
+  {
+    "id": 33,
+    "name": "Al-Ahzab",
+    "arabic": "الأحزاب",
+    "verses": 73,
+    "pageStart": 418,
+    "pageEnd": 427,
+    "translation": "The Combined Forces"
+  },
+  {
+    "id": 34,
+    "name": "Saba",
+    "arabic": "سبإ",
+    "verses": 54,
+    "pageStart": 428,
+    "pageEnd": 434,
+    "translation": "Sheba"
+  },
+  {
+    "id": 35,
+    "name": "Fatir",
+    "arabic": "فاطر",
+    "verses": 45,
+    "pageStart": 434,
+    "pageEnd": 440,
+    "translation": "Originator"
+  },
+  {
+    "id": 36,
+    "name": "Ya-Sin",
+    "arabic": "يس",
+    "verses": 83,
+    "pageStart": 440,
+    "pageEnd": 445,
+    "translation": "Ya Sin"
+  },
+  {
+    "id": 37,
+    "name": "As-Saffat",
+    "arabic": "الصافات",
+    "verses": 182,
+    "pageStart": 446,
+    "pageEnd": 452,
+    "translation": "Those who set the Ranks"
+  },
+  {
+    "id": 38,
+    "name": "Sad",
+    "arabic": "ص",
+    "verses": 88,
+    "pageStart": 453,
+    "pageEnd": 458,
+    "translation": "The Letter \"Saad\""
+  },
+  {
+    "id": 39,
+    "name": "Az-Zumar",
+    "arabic": "الزمر",
+    "verses": 75,
+    "pageStart": 458,
+    "pageEnd": 467,
+    "translation": "The Troops"
+  },
+  {
+    "id": 40,
+    "name": "Ghafir",
+    "arabic": "غافر",
+    "verses": 85,
+    "pageStart": 467,
+    "pageEnd": 476,
+    "translation": "The Forgiver"
+  },
+  {
+    "id": 41,
+    "name": "Fussilat",
+    "arabic": "فصلت",
+    "verses": 54,
+    "pageStart": 477,
+    "pageEnd": 482,
+    "translation": "Explained in Detail"
+  },
+  {
+    "id": 42,
+    "name": "Ash-Shuraa",
+    "arabic": "الشورى",
+    "verses": 53,
+    "pageStart": 483,
+    "pageEnd": 489,
+    "translation": "The Consultation"
+  },
+  {
+    "id": 43,
+    "name": "Az-Zukhruf",
+    "arabic": "الزخرف",
+    "verses": 89,
+    "pageStart": 489,
+    "pageEnd": 495,
+    "translation": "The Ornaments of Gold"
+  },
+  {
+    "id": 44,
+    "name": "Ad-Dukhan",
+    "arabic": "الدخان",
+    "verses": 59,
+    "pageStart": 496,
+    "pageEnd": 498,
+    "translation": "The Smoke"
+  },
+  {
+    "id": 45,
+    "name": "Al-Jathiyah",
+    "arabic": "الجاثية",
+    "verses": 37,
+    "pageStart": 499,
+    "pageEnd": 502,
+    "translation": "The Crouching"
+  },
+  {
+    "id": 46,
+    "name": "Al-Ahqaf",
+    "arabic": "الأحقاف",
+    "verses": 35,
+    "pageStart": 502,
+    "pageEnd": 506,
+    "translation": "The Wind-Curved Sandhills"
+  },
+  {
+    "id": 47,
+    "name": "Muhammad",
+    "arabic": "محمد",
+    "verses": 38,
+    "pageStart": 507,
+    "pageEnd": 510,
+    "translation": "Muhammad"
+  },
+  {
+    "id": 48,
+    "name": "Al-Fath",
+    "arabic": "الفتح",
+    "verses": 29,
+    "pageStart": 511,
+    "pageEnd": 515,
+    "translation": "The Victory"
+  },
+  {
+    "id": 49,
+    "name": "Al-Hujurat",
+    "arabic": "الحجرات",
+    "verses": 18,
+    "pageStart": 515,
+    "pageEnd": 517,
+    "translation": "The Rooms"
+  },
+  {
+    "id": 50,
+    "name": "Qaf",
+    "arabic": "ق",
+    "verses": 45,
+    "pageStart": 518,
+    "pageEnd": 520,
+    "translation": "The Letter \"Qaf\""
+  },
+  {
+    "id": 51,
+    "name": "Adh-Dhariyat",
+    "arabic": "الذاريات",
+    "verses": 60,
+    "pageStart": 520,
+    "pageEnd": 523,
+    "translation": "The Winnowing Winds"
+  },
+  {
+    "id": 52,
+    "name": "At-Tur",
+    "arabic": "الطور",
+    "verses": 49,
+    "pageStart": 523,
+    "pageEnd": 525,
+    "translation": "The Mount"
+  },
+  {
+    "id": 53,
+    "name": "An-Najm",
+    "arabic": "النجم",
+    "verses": 62,
+    "pageStart": 526,
+    "pageEnd": 528,
+    "translation": "The Star"
+  },
+  {
+    "id": 54,
+    "name": "Al-Qamar",
+    "arabic": "القمر",
+    "verses": 55,
+    "pageStart": 528,
+    "pageEnd": 531,
+    "translation": "The Moon"
+  },
+  {
+    "id": 55,
+    "name": "Ar-Rahman",
+    "arabic": "الرحمن",
+    "verses": 78,
+    "pageStart": 531,
+    "pageEnd": 534,
+    "translation": "The Beneficent"
+  },
+  {
+    "id": 56,
+    "name": "Al-Waqi'ah",
+    "arabic": "الواقعة",
+    "verses": 96,
+    "pageStart": 534,
+    "pageEnd": 537,
+    "translation": "The Inevitable"
+  },
+  {
+    "id": 57,
+    "name": "Al-Hadid",
+    "arabic": "الحديد",
+    "verses": 29,
+    "pageStart": 537,
+    "pageEnd": 541,
+    "translation": "The Iron"
+  },
+  {
+    "id": 58,
+    "name": "Al-Mujadila",
+    "arabic": "المجادلة",
+    "verses": 22,
+    "pageStart": 542,
+    "pageEnd": 545,
+    "translation": "The Pleading Woman"
+  },
+  {
+    "id": 59,
+    "name": "Al-Hashr",
+    "arabic": "الحشر",
+    "verses": 24,
+    "pageStart": 545,
+    "pageEnd": 548,
+    "translation": "The Exile"
+  },
+  {
+    "id": 60,
+    "name": "Al-Mumtahanah",
+    "arabic": "الممتحنة",
+    "verses": 13,
+    "pageStart": 549,
+    "pageEnd": 551,
+    "translation": "She that is to be examined"
+  },
+  {
+    "id": 61,
+    "name": "As-Saf",
+    "arabic": "الصف",
+    "verses": 14,
+    "pageStart": 551,
+    "pageEnd": 552,
+    "translation": "The Ranks"
+  },
+  {
+    "id": 62,
+    "name": "Al-Jumu'ah",
+    "arabic": "الجمعة",
+    "verses": 11,
+    "pageStart": 553,
+    "pageEnd": 554,
+    "translation": "The Congregation, Friday"
+  },
+  {
+    "id": 63,
+    "name": "Al-Munafiqun",
+    "arabic": "المنافقون",
+    "verses": 11,
+    "pageStart": 554,
+    "pageEnd": 555,
+    "translation": "The Hypocrites"
+  },
+  {
+    "id": 64,
+    "name": "At-Taghabun",
+    "arabic": "التغابن",
+    "verses": 18,
+    "pageStart": 556,
+    "pageEnd": 557,
+    "translation": "The Mutual Disillusion"
+  },
+  {
+    "id": 65,
+    "name": "At-Talaq",
+    "arabic": "الطلاق",
+    "verses": 12,
+    "pageStart": 558,
+    "pageEnd": 559,
+    "translation": "The Divorce"
+  },
+  {
+    "id": 66,
+    "name": "At-Tahrim",
+    "arabic": "التحريم",
+    "verses": 12,
+    "pageStart": 560,
+    "pageEnd": 561,
+    "translation": "The Prohibition"
+  },
+  {
+    "id": 67,
+    "name": "Al-Mulk",
+    "arabic": "الملك",
+    "verses": 30,
+    "pageStart": 562,
+    "pageEnd": 564,
+    "translation": "The Sovereignty"
+  },
+  {
+    "id": 68,
+    "name": "Al-Qalam",
+    "arabic": "القلم",
+    "verses": 52,
+    "pageStart": 564,
+    "pageEnd": 566,
+    "translation": "The Pen"
+  },
+  {
+    "id": 69,
+    "name": "Al-Haqqah",
+    "arabic": "الحاقة",
+    "verses": 52,
+    "pageStart": 566,
+    "pageEnd": 568,
+    "translation": "The Reality"
+  },
+  {
+    "id": 70,
+    "name": "Al-Ma'arij",
+    "arabic": "المعارج",
+    "verses": 44,
+    "pageStart": 568,
+    "pageEnd": 570,
+    "translation": "The Ascending Stairways"
+  },
+  {
+    "id": 71,
+    "name": "Nuh",
+    "arabic": "نوح",
+    "verses": 28,
+    "pageStart": 570,
+    "pageEnd": 571,
+    "translation": "Noah"
+  },
+  {
+    "id": 72,
+    "name": "Al-Jinn",
+    "arabic": "الجن",
+    "verses": 28,
+    "pageStart": 572,
+    "pageEnd": 573,
+    "translation": "The Jinn"
+  },
+  {
+    "id": 73,
+    "name": "Al-Muzzammil",
+    "arabic": "المزمل",
+    "verses": 20,
+    "pageStart": 574,
+    "pageEnd": 575,
+    "translation": "The Enshrouded One"
+  },
+  {
+    "id": 74,
+    "name": "Al-Muddaththir",
+    "arabic": "المدثر",
+    "verses": 56,
+    "pageStart": 575,
+    "pageEnd": 577,
+    "translation": "The Cloaked One"
+  },
+  {
+    "id": 75,
+    "name": "Al-Qiyamah",
+    "arabic": "القيامة",
+    "verses": 40,
+    "pageStart": 577,
+    "pageEnd": 578,
+    "translation": "The Resurrection"
+  },
+  {
+    "id": 76,
+    "name": "Al-Insan",
+    "arabic": "الانسان",
+    "verses": 31,
+    "pageStart": 578,
+    "pageEnd": 580,
+    "translation": "The Man"
+  },
+  {
+    "id": 77,
+    "name": "Al-Mursalat",
+    "arabic": "المرسلات",
+    "verses": 50,
+    "pageStart": 580,
+    "pageEnd": 581,
+    "translation": "The Emissaries"
+  },
+  {
+    "id": 78,
+    "name": "An-Naba",
+    "arabic": "النبإ",
+    "verses": 40,
+    "pageStart": 582,
+    "pageEnd": 583,
+    "translation": "The Tidings"
+  },
+  {
+    "id": 79,
+    "name": "An-Nazi'at",
+    "arabic": "النازعات",
+    "verses": 46,
+    "pageStart": 583,
+    "pageEnd": 584,
+    "translation": "Those who drag forth"
+  },
+  {
+    "id": 80,
+    "name": "'Abasa",
+    "arabic": "عبس",
+    "verses": 42,
+    "pageStart": 585,
+    "pageEnd": 585,
+    "translation": "He Frowned"
+  },
+  {
+    "id": 81,
+    "name": "At-Takwir",
+    "arabic": "التكوير",
+    "verses": 29,
+    "pageStart": 586,
+    "pageEnd": 586,
+    "translation": "The Overthrowing"
+  },
+  {
+    "id": 82,
+    "name": "Al-Infitar",
+    "arabic": "الإنفطار",
+    "verses": 19,
+    "pageStart": 587,
+    "pageEnd": 587,
+    "translation": "The Cleaving"
+  },
+  {
+    "id": 83,
+    "name": "Al-Mutaffifin",
+    "arabic": "المطففين",
+    "verses": 36,
+    "pageStart": 587,
+    "pageEnd": 589,
+    "translation": "The Defrauding"
+  },
+  {
+    "id": 84,
+    "name": "Al-Inshiqaq",
+    "arabic": "الإنشقاق",
+    "verses": 25,
+    "pageStart": 589,
+    "pageEnd": 589,
+    "translation": "The Sundering"
+  },
+  {
+    "id": 85,
+    "name": "Al-Buruj",
+    "arabic": "البروج",
+    "verses": 22,
+    "pageStart": 590,
+    "pageEnd": 590,
+    "translation": "The Mansions of the Stars"
+  },
+  {
+    "id": 86,
+    "name": "At-Tariq",
+    "arabic": "الطارق",
+    "verses": 17,
+    "pageStart": 591,
+    "pageEnd": 591,
+    "translation": "The Nightcommer"
+  },
+  {
+    "id": 87,
+    "name": "Al-A'la",
+    "arabic": "الأعلى",
+    "verses": 19,
+    "pageStart": 591,
+    "pageEnd": 592,
+    "translation": "The Most High"
+  },
+  {
+    "id": 88,
+    "name": "Al-Ghashiyah",
+    "arabic": "الغاشية",
+    "verses": 26,
+    "pageStart": 592,
+    "pageEnd": 592,
+    "translation": "The Overwhelming"
+  },
+  {
+    "id": 89,
+    "name": "Al-Fajr",
+    "arabic": "الفجر",
+    "verses": 30,
+    "pageStart": 593,
+    "pageEnd": 594,
+    "translation": "The Dawn"
+  },
+  {
+    "id": 90,
+    "name": "Al-Balad",
+    "arabic": "البلد",
+    "verses": 20,
+    "pageStart": 594,
+    "pageEnd": 594,
+    "translation": "The City"
+  },
+  {
+    "id": 91,
+    "name": "Ash-Shams",
+    "arabic": "الشمس",
+    "verses": 15,
+    "pageStart": 595,
+    "pageEnd": 595,
+    "translation": "The Sun"
+  },
+  {
+    "id": 92,
+    "name": "Al-Layl",
+    "arabic": "الليل",
+    "verses": 21,
+    "pageStart": 595,
+    "pageEnd": 596,
+    "translation": "The Night"
+  },
+  {
+    "id": 93,
+    "name": "Ad-Duhaa",
+    "arabic": "الضحى",
+    "verses": 11,
+    "pageStart": 596,
+    "pageEnd": 596,
+    "translation": "The Morning Hours"
+  },
+  {
+    "id": 94,
+    "name": "Ash-Sharh",
+    "arabic": "الشرح",
+    "verses": 8,
+    "pageStart": 596,
+    "pageEnd": 596,
+    "translation": "The Relief"
+  },
+  {
+    "id": 95,
+    "name": "At-Tin",
+    "arabic": "التين",
+    "verses": 8,
+    "pageStart": 597,
+    "pageEnd": 597,
+    "translation": "The Fig"
+  },
+  {
+    "id": 96,
+    "name": "Al-'Alaq",
+    "arabic": "العلق",
+    "verses": 19,
+    "pageStart": 597,
+    "pageEnd": 597,
+    "translation": "The Clot"
+  },
+  {
+    "id": 97,
+    "name": "Al-Qadr",
+    "arabic": "القدر",
+    "verses": 5,
+    "pageStart": 598,
+    "pageEnd": 598,
+    "translation": "The Power"
+  },
+  {
+    "id": 98,
+    "name": "Al-Bayyinah",
+    "arabic": "البينة",
+    "verses": 8,
+    "pageStart": 598,
+    "pageEnd": 599,
+    "translation": "The Clear Proof"
+  },
+  {
+    "id": 99,
+    "name": "Az-Zalzalah",
+    "arabic": "الزلزلة",
+    "verses": 8,
+    "pageStart": 599,
+    "pageEnd": 599,
+    "translation": "The Earthquake"
+  },
+  {
+    "id": 100,
+    "name": "Al-'Adiyat",
+    "arabic": "العاديات",
+    "verses": 11,
+    "pageStart": 599,
+    "pageEnd": 600,
+    "translation": "The Courser"
+  },
+  {
+    "id": 101,
+    "name": "Al-Qari'ah",
+    "arabic": "القارعة",
+    "verses": 11,
+    "pageStart": 600,
+    "pageEnd": 600,
+    "translation": "The Calamity"
+  },
+  {
+    "id": 102,
+    "name": "At-Takathur",
+    "arabic": "التكاثر",
+    "verses": 8,
+    "pageStart": 600,
+    "pageEnd": 600,
+    "translation": "The Rivalry in world increase"
+  },
+  {
+    "id": 103,
+    "name": "Al-'Asr",
+    "arabic": "العصر",
+    "verses": 3,
+    "pageStart": 601,
+    "pageEnd": 601,
+    "translation": "The Declining Day"
+  },
+  {
+    "id": 104,
+    "name": "Al-Humazah",
+    "arabic": "الهمزة",
+    "verses": 9,
+    "pageStart": 601,
+    "pageEnd": 601,
+    "translation": "The Traducer"
+  },
+  {
+    "id": 105,
+    "name": "Al-Fil",
+    "arabic": "الفيل",
+    "verses": 5,
+    "pageStart": 601,
+    "pageEnd": 601,
+    "translation": "The Elephant"
+  },
+  {
+    "id": 106,
+    "name": "Quraysh",
+    "arabic": "قريش",
+    "verses": 4,
+    "pageStart": 602,
+    "pageEnd": 602,
+    "translation": "Quraysh"
+  },
+  {
+    "id": 107,
+    "name": "Al-Ma'un",
+    "arabic": "الماعون",
+    "verses": 7,
+    "pageStart": 602,
+    "pageEnd": 602,
+    "translation": "The Small kindnesses"
+  },
+  {
+    "id": 108,
+    "name": "Al-Kawthar",
+    "arabic": "الكوثر",
+    "verses": 3,
+    "pageStart": 602,
+    "pageEnd": 602,
+    "translation": "The Abundance"
+  },
+  {
+    "id": 109,
+    "name": "Al-Kafirun",
+    "arabic": "الكافرون",
+    "verses": 6,
+    "pageStart": 603,
+    "pageEnd": 603,
+    "translation": "The Disbelievers"
+  },
+  {
+    "id": 110,
+    "name": "An-Nasr",
+    "arabic": "النصر",
+    "verses": 3,
+    "pageStart": 603,
+    "pageEnd": 603,
+    "translation": "The Divine Support"
+  },
+  {
+    "id": 111,
+    "name": "Al-Masad",
+    "arabic": "المسد",
+    "verses": 5,
+    "pageStart": 603,
+    "pageEnd": 603,
+    "translation": "The Palm Fiber"
+  },
+  {
+    "id": 112,
+    "name": "Al-Ikhlas",
+    "arabic": "الإخلاص",
+    "verses": 4,
+    "pageStart": 604,
+    "pageEnd": 604,
+    "translation": "The Sincerity"
+  },
+  {
+    "id": 113,
+    "name": "Al-Falaq",
+    "arabic": "الفلق",
+    "verses": 5,
+    "pageStart": 604,
+    "pageEnd": 604,
+    "translation": "The Daybreak"
+  },
+  {
+    "id": 114,
+    "name": "An-Nas",
+    "arabic": "الناس",
+    "verses": 6,
+    "pageStart": 604,
+    "pageEnd": 604,
+    "translation": "Mankind"
+  }
+]

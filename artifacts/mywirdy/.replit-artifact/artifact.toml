@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "MyWirdy"
+description = "A private, local-first Quran reading companion for Ramadan. Record your Mushaf position, resume separate audio bookmarks, follow daily page goals, and track progress across all 114 Surahs."
+version = "1.0.0"
+id = "artifacts/mywirdy"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24264
+
+[services.development]
+run = "pnpm --filter @workspace/mywirdy run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mywirdy", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/mywirdy/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24264"
+BASE_PATH = "/"
