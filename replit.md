@@ -22,7 +22,7 @@ A private, local-first Ramadan Quran companion for saving reading positions, aud
 
 ## Where things live
 
-- `artifacts/mywirdy/src/App.tsx` — routes, dashboard, tracker, bookmarks, achievements, and settings
+- `artifacts/mywirdy/src/App.tsx` — single-page Ramadan Quran tracker (overview, 30-day prayer goal, daily log, milestones, 114-Surah reference table, and backup modal)
 - `artifacts/mywirdy/src/lib/wirdy-data.ts` — local data types and progress calculations
 - `artifacts/mywirdy/src/data/surahs.json` — bundled Surah metadata and Madinah Mushaf page ranges
 - `artifacts/mywirdy/src/data/juzs.json` — bundled Juz boundaries for milestone calculations

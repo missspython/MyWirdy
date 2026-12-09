@@ -25,6 +25,10 @@ export type ReadingEntry = {
   page: number | null;
   date: string;
   notes: string;
+  youtubeUrl?: string;
+  youtubeSeconds?: number | null;
+  mp3Source?: string;
+  mp3Minutes?: number | null;
 };
 
 export type AudioBookmark = {
@@ -45,6 +49,8 @@ export type WirdyData = {
   goalStartDate: string | null;
   portionTargets: number[];
   portionChecks: Record<string, boolean[]>;
+  reminderEnabled?: boolean;
+  reminderTime?: string;
 };
 
 export const EMPTY_DATA: WirdyData = {
@@ -54,6 +60,8 @@ export const EMPTY_DATA: WirdyData = {
   goalStartDate: null,
   portionTargets: [...DEFAULT_PORTIONS],
   portionChecks: {},
+  reminderEnabled: false,
+  reminderTime: "06:00",
 };
 
 export function getSurah(surahId: number): Surah {
@@ -99,6 +107,7 @@ export function getOverallProgress(entries: ReadingEntry[]) {
     && (surahs.find((surah) => surah.id === juz.endSurahId)?.completed ?? 0) >= juz.endAyah,
   ).length;
   const pagesCompleted = Math.max(0, ...entries.map((entry) => entry.page ?? 0));
+  const totalMp3Minutes = entries.reduce((sum, entry) => sum + (entry.mp3Minutes ?? 0), 0);
 
   return {
     surahs,
@@ -109,6 +118,7 @@ export function getOverallProgress(entries: ReadingEntry[]) {
     remainingSurahs: SURAHS.length - completedSurahs,
     completedJuzs,
     pagesCompleted,
+    totalMp3Minutes,
   };
 }
 
@@ -190,7 +200,6 @@ export function getPortionTargets(
 export function getGoalPagesCompleted(data: WirdyData) {
   return Object.entries(data.portionChecks).reduce((total, [date, checks]) => {
     const day = getPlanDay(data.goalStartDate, new Date(`${date}T12:00:00`));
-    if (day === null) return total;
     const targets = getPortionTargets(data.portionTargets, day);
     return total + checks.reduce((subtotal, isComplete, index) => (
       subtotal + (isComplete ? targets[index] ?? 0 : 0)
@@ -200,25 +209,82 @@ export function getGoalPagesCompleted(data: WirdyData) {
 
 export function getGoalTotalPages(data: WirdyData) {
   const dailyTarget = data.portionTargets.reduce((total, pages) => total + pages, 0);
-  return dailyTarget * 30 + EXTRA_PAGE_DAYS.length;
+  return dailyTarget * 30 + (data.goalStartDate ? EXTRA_PAGE_DAYS.length : 0);
 }
+
+export type Milestone = {
+  id: string;
+  label: string;
+  description: string;
+  gems: number;
+  earned: boolean;
+  special?: boolean;
+};
 
 export function calculateMilestones(entries: ReadingEntry[]) {
   const progress = getOverallProgress(entries);
-  const milestones: { id: string; label: string; gems: number; earned: boolean; special?: boolean }[] = [
-    { id: "first-entry", label: "First reading entry", gems: 1, earned: entries.length > 0 },
-    { id: "first-surah", label: "First Surah completed", gems: 1, earned: progress.completedSurahs >= 1 },
-    { id: "five-surahs", label: "5 Surahs completed", gems: 2, earned: progress.completedSurahs >= 5 },
-    { id: "ten-surahs", label: "10 Surahs completed", gems: 3, earned: progress.completedSurahs >= 10 },
-    { id: "fifteen-juz", label: "15 Juz completed", gems: 5, earned: progress.completedJuzs >= 15 },
-    { id: "halfway", label: "Halfway through the Quran", gems: 1, earned: progress.percentage >= 50, special: true },
-    { id: "three-quarters", label: "75% of the Quran completed", gems: 1, earned: progress.percentage >= 75, special: true },
-    { id: "completion", label: "Quran completion", gems: 1, earned: progress.percentage >= 100, special: true },
+  const milestones: Milestone[] = [
+    { id: "first-entry", label: "First reading logged", description: "Began your Ramadan Quran journey", gems: 1, earned: entries.length > 0 },
+    { id: "first-surah", label: "First Surah completed", description: "Finished your first complete Surah", gems: 1, earned: progress.completedSurahs >= 1 },
+    { id: "five-surahs", label: "5 Surahs completed", description: "Steady, meaningful consistency", gems: 2, earned: progress.completedSurahs >= 5 },
+    { id: "ten-surahs", label: "10 Surahs completed", description: "Ten Surahs read in full", gems: 3, earned: progress.completedSurahs >= 10 },
+    { id: "quarter", label: "25% Quran completed", description: "A quarter of the Quran reached", gems: 2, earned: progress.percentage >= 25, special: true },
+    { id: "fifteen-juz", label: "15 Juz completed", description: "Halfway through the 30 Juz", gems: 5, earned: progress.completedJuzs >= 15, special: true },
+    { id: "halfway", label: "50% Quran completed", description: "Halfway through all 6,236 Ayahs", gems: 3, earned: progress.percentage >= 50, special: true },
+    { id: "three-quarters", label: "75% Quran completed", description: "Three-quarters of the Quran completed", gems: 4, earned: progress.percentage >= 75, special: true },
+    { id: "completion", label: "100% Quran completed", description: "Completed the entire Quran", gems: 5, earned: progress.percentage >= 100, special: true },
   ];
   return {
     milestones,
     gems: milestones.reduce((total, milestone) => total + (milestone.earned ? milestone.gems : 0), 0),
   };
+}
+
+export function parseTimestampToSeconds(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const parts = trimmed.split(":").map((part) => part.trim());
+  if (parts.length < 2 || parts.length > 3) return null;
+  if (parts.some((part) => !/^\d+$/.test(part))) return null;
+  const nums = parts.map(Number);
+  if (nums.length === 2) {
+    const [mins, secs] = nums;
+    if (secs > 59) return null;
+    return mins * 60 + secs;
+  }
+  const [hrs, mins, secs] = nums;
+  if (mins > 59 || secs > 59) return null;
+  return hrs * 3600 + mins * 60 + secs;
+}
+
+export function formatSecondsToTimestamp(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  if (hours > 0) {
+    return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+  }
+  return [minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
+export function isValidYouTubeUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw.trim());
+    return ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function buildYouTubeTimestampUrl(raw: string, seconds: number | null | undefined): string | null {
+  if (!isValidYouTubeUrl(raw)) return null;
+  const url = new URL(raw.trim());
+  if (typeof seconds === "number" && seconds > 0) {
+    url.searchParams.set("t", `${Math.floor(seconds)}s`);
+  }
+  return url.toString();
 }
 
 export function newId() {
@@ -254,7 +320,11 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && entry.ayah <= getSurah(entry.surahId).verses
     && (entry.page === null || (Number.isInteger(entry.page) && entry.page >= 1 && entry.page <= 604))
     && isValidDateString(entry.date)
-    && typeof entry.notes === "string",
+    && typeof entry.notes === "string"
+    && (entry.youtubeUrl === undefined || typeof entry.youtubeUrl === "string")
+    && (entry.youtubeSeconds === undefined || entry.youtubeSeconds === null || (Number.isInteger(entry.youtubeSeconds) && entry.youtubeSeconds >= 0))
+    && (entry.mp3Source === undefined || typeof entry.mp3Source === "string")
+    && (entry.mp3Minutes === undefined || entry.mp3Minutes === null || (typeof entry.mp3Minutes === "number" && entry.mp3Minutes >= 0)),
   );
   const validBookmarks = candidate.audioBookmarks.every((bookmark) =>
     Boolean(bookmark)

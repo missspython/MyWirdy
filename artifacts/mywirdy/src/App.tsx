@@ -1,35 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  Activity,
   ArrowDownToLine,
-  ArrowLeft,
-  ArrowRight,
+  ArrowUpRight,
   AudioLines,
+  Bell,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   CircleHelp,
   Clock3,
+  Download,
   Gem,
-  Headphones,
   Heart,
-  Home,
-  ListFilter,
-  LoaderCircle,
   LockKeyhole,
-  Menu,
   MoonStar,
-  Plus,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   Youtube,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import { Link, Route, Switch, Router as WouterRouter, useLocation } from "wouter";
 import {
   Dialog,
   DialogContent,
@@ -37,8 +31,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  buildYouTubeTimestampUrl,
   calculateMilestones,
   EMPTY_DATA,
+  formatSecondsToTimestamp,
   getGoalPagesCompleted,
   getGoalTotalPages,
   getOverallProgress,
@@ -48,11 +44,13 @@ import {
   getStreaks,
   getSurah,
   isValidWirdyData,
+  isValidYouTubeUrl,
   localDateString,
   newId,
+  parseTimestampToSeconds,
   PORTION_NAMES,
   SURAHS,
-  type AudioBookmark,
+  TOTAL_AYAHS,
   type ReadingEntry,
   type WirdyData,
 } from "@/lib/wirdy-data";
@@ -69,14 +67,14 @@ function readSavedData(): LoadResult {
     if (!isValidWirdyData(parsed)) {
       return {
         data: EMPTY_DATA,
-        error: "Saved MyWirdy data has an unsupported format. Your existing browser data has not been changed.",
+        error: "Saved MyWirdy data has an unsupported format. Your existing browser data was not changed.",
       };
     }
     return { data: parsed, error: null };
   } catch {
     return {
       data: EMPTY_DATA,
-      error: "MyWirdy could not read saved browser data. Your existing data has not been changed.",
+      error: "MyWirdy could not read saved browser data. Your existing data was not changed.",
     };
   }
 }
@@ -99,6 +97,7 @@ function useWirdyData() {
   const update = (change: (data: WirdyData) => WirdyData) => {
     setLoaded((current) => ({ ...current, data: change(current.data) }));
   };
+
   const reset = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -110,6 +109,7 @@ function useWirdyData() {
       }));
     }
   };
+
   const importData = (next: WirdyData) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -123,124 +123,24 @@ function useWirdyData() {
       return false;
     }
   };
+
   return { data: loaded.data, error: loaded.error, update, reset, importData };
 }
 
-const navigation = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/tracker", label: "Reading tracker", icon: BookOpen },
-  { href: "/quran", label: "Quran progress", icon: Activity },
-  { href: "/bookmarks", label: "Audio bookmarks", icon: Headphones },
-  { href: "/achievements", label: "Achievements", icon: Gem },
+const DAILY_ENCOURAGEMENTS = [
+  "A little progress is still progress. Keep going at your own pace.",
+  "Welcome back. Pick up right where you left off — every Ayah counts.",
+  "One step at a time, one Ayah at a time. Your consistency matters.",
+  "Four pages after each prayer gently carries you through the Quran in 30 days.",
+  "Every return to the Quran is a meaningful moment. Keep building your daily wird.",
 ];
 
-function AppShell({ data, error, update, reset, importData }: ReturnType<typeof useWirdyData>) {
-  const [location] = useLocation();
-  const activeLabel = navigation.find((item) => item.href === location)?.label ?? "Settings";
-
-  return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
-      <aside className="sidebar">
-        <Link href="/" className="brand" aria-label="MyWirdy home">
-          <span className="brand-mark" aria-hidden="true"><MoonStar size={22} /></span>
-          <span className="brand-word">my<span>wirdy</span></span>
-        </Link>
-        <p className="nav-caption">YOUR JOURNEY</p>
-        <nav className="primary-nav" aria-label="Main navigation">
-          {navigation.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`nav-link${location === href ? " active" : ""}`}
-              aria-current={location === href ? "page" : undefined}
-              data-testid={`link-nav-${href === "/" ? "home" : href.slice(1)}`}
-            >
-              <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-              <span>{label}</span>
-              {label === "Audio bookmarks" && data.audioBookmarks.length > 0 && (
-                <span className="nav-count">{data.audioBookmarks.length}</span>
-              )}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="privacy-note">
-            <span className="privacy-icon"><LockKeyhole size={15} /></span>
-            <div><strong>Your space, always private</strong><span>Saved only on this device</span></div>
-          </div>
-          <Link href="/settings" className={`nav-link settings-link${location === "/settings" ? " active" : ""}`} data-testid="link-nav-settings">
-            <Settings size={19} strokeWidth={1.8} aria-hidden="true" />
-            <span>Settings & backup</span>
-          </Link>
-        </div>
-      </aside>
-
-      <div className="main-column">
-        <header className="topbar">
-          <div className="mobile-brand">
-            <Link href="/" className="brand" aria-label="MyWirdy home">
-              <span className="brand-mark" aria-hidden="true"><MoonStar size={20} /></span>
-              <span className="brand-word">my<span>wirdy</span></span>
-            </Link>
-          </div>
-          <div className="breadcrumbs"><span>MyWirdy</span><span className="crumb-slash">/</span><strong>{activeLabel}</strong></div>
-          <span className="topbar-note"><span className="live-dot" /> A little progress, every day</span>
-          <Link href="/settings" className="topbar-settings" aria-label="Open settings" data-testid="link-settings-top"><Settings size={19} /></Link>
-        </header>
-
-        {error && <div className="storage-warning" role="alert"><CircleHelp size={18} /><span>{error} You can restore a backup from Settings.</span></div>}
-
-        <main className="page-content" id="main-content">
-          <Switch>
-            <Route path="/"><HomePage data={data} update={update} /></Route>
-            <Route path="/tracker"><TrackerPage data={data} update={update} /></Route>
-            <Route path="/quran"><QuranPage data={data} update={update} /></Route>
-            <Route path="/bookmarks"><BookmarksPage data={data} update={update} /></Route>
-            <Route path="/achievements"><AchievementsPage data={data} /></Route>
-            <Route path="/settings"><SettingsPage data={data} update={update} reset={reset} importData={importData} /></Route>
-            <Route><NotFound /></Route>
-          </Switch>
-        </main>
-      </div>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navigation.map(({ href, label, icon: Icon }) => {
-          const compactLabel = label === "Reading tracker" ? "Read" : label === "Quran progress" ? "Progress" : label === "Audio bookmarks" ? "Audio" : label;
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={`mobile-nav-link${location === href ? " active" : ""}`}
-              aria-current={location === href ? "page" : undefined}
-              data-testid={`mobile-nav-${href === "/" ? "home" : href.slice(1)}`}
-            >
-              <Icon size={19} aria-hidden="true" />
-              <span>{compactLabel}</span>
-            </Link>
-          );
-        })}
-      </nav>
-    </div>
-  );
-}
-
-function App() {
-  const state = useWirdyData();
-  return (
-    <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-      <AppShell {...state} />
-    </WouterRouter>
-  );
-}
-
-function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: ReactNode }) {
-  return (
-    <div className="page-heading">
-      <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="page-subtitle">{subtitle}</p></div>
-      {action}
-    </div>
-  );
-}
+const SAVE_ENCOURAGEMENTS = [
+  "Well done — your reading progress is saved. May it bring calm and clarity.",
+  "Progress logged. Even a few verses each day build a lasting habit.",
+  "Saved! Every Ayah brings you closer to your Ramadan goal.",
+  "Beautiful consistency. You are moving forward one step at a time.",
+];
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -249,508 +149,278 @@ function getGreeting() {
   return "Good evening";
 }
 
-const encouragements = [
-  "A little progress is still progress. Keep going.",
-  "Welcome back. Continue from where you left off.",
-  "One step at a time, one Ayah at a time.",
-  "Your consistency matters. Keep building your daily wird.",
-  "Every return to the page is a good place to begin.",
-];
+type SurahProgress = ReturnType<typeof getOverallProgress>["surahs"][number];
 
-function HomePage({ data, update }: { data: WirdyData; update: (change: (data: WirdyData) => WirdyData) => void }) {
+function App() {
+  const { data, error, update, reset, importData } = useWirdyData();
+
   const progress = useMemo(() => getOverallProgress(data.readingEntries), [data.readingEntries]);
-  const activityDates = Object.entries(data.portionChecks).filter(([, checks]) => checks.some(Boolean)).map(([date]) => date);
-  const streak = useMemo(() => getStreaks(data.readingEntries, activityDates), [data.readingEntries, data.portionChecks]);
-  const { gems } = useMemo(() => calculateMilestones(data.readingEntries), [data.readingEntries]);
-  const lastEntry = [...data.readingEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const activityDates = useMemo(
+    () => Object.entries(data.portionChecks).filter(([, checks]) => checks.some(Boolean)).map(([date]) => date),
+    [data.portionChecks],
+  );
+  const streak = useMemo(
+    () => getStreaks(data.readingEntries, activityDates),
+    [data.readingEntries, activityDates],
+  );
+  const { milestones, gems } = useMemo(
+    () => calculateMilestones(data.readingEntries),
+    [data.readingEntries],
+  );
+
+  const sortedEntries = useMemo(
+    () => [...data.readingEntries].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
+    [data.readingEntries],
+  );
+  const lastEntry = sortedEntries[0];
+  const latestYoutubeEntry = useMemo(
+    () => sortedEntries.find((entry) => entry.youtubeUrl && isValidYouTubeUrl(entry.youtubeUrl)),
+    [sortedEntries],
+  );
+  const latestAudioEntry = useMemo(
+    () => sortedEntries.find((entry) => (entry.mp3Minutes ?? 0) > 0 || Boolean(entry.mp3Source)),
+    [sortedEntries],
+  );
+
+  const today = localDateString();
   const planDay = getPlanDay(data.goalStartDate);
   const planPhase = getPlanPhase(data.goalStartDate);
   const portionTargets = getPortionTargets(data.portionTargets, planDay);
-  const today = localDateString();
-  const checks = data.portionChecks[today] ?? [false, false, false, false, false];
+  const todayChecks = data.portionChecks[today] ?? [false, false, false, false, false];
   const todayTarget = portionTargets.reduce((sum, pages) => sum + pages, 0);
-  const donePages = checks.reduce((sum, checked, index) => sum + (checked ? portionTargets[index] : 0), 0);
+  const donePages = todayChecks.reduce((sum, checked, index) => sum + (checked ? portionTargets[index] : 0), 0);
   const planPagesDone = getGoalPagesCompleted(data);
   const planPagesTotal = getGoalTotalPages(data);
-  const messageIndex = Math.floor(Date.now() / 86400000) % encouragements.length;
 
-  const togglePortion = (index: number) => update((current) => {
-    const currentChecks = current.portionChecks[today] ?? [false, false, false, false, false];
-    const nextChecks = [...currentChecks];
-    nextChecks[index] = !nextChecks[index];
-    return { ...current, portionChecks: { ...current.portionChecks, [today]: nextChecks } };
-  });
+  // Daily motivational message
+  const dayMessageIndex = Math.floor(Date.now() / 86400000) % DAILY_ENCOURAGEMENTS.length;
+  const [celebration, setCelebration] = useState<{ title: string; body: string } | null>(null);
 
-  return (
-    <>
-      <section className="welcome-row">
-        <div>
-          <p className="eyebrow">{new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</p>
-          <h1>{getGreeting()}, welcome back</h1>
-          <p className="welcome-copy">{encouragements[messageIndex]}</p>
-        </div>
-        <div className="welcome-ornament" aria-hidden="true"><span className="ornament-star">✳</span><span className="ornament-ring" /><span className="ornament-dot" /></div>
-      </section>
-
-      <section className="hero-grid" aria-label="Quran progress overview">
-        <article className="progress-hero card">
-          <div className="hero-content">
-            <div className="card-kicker"><span className="kicker-icon"><BookOpen size={16} /></span> YOUR QURAN JOURNEY</div>
-            <h2>Every Ayah brings<br />you closer.</h2>
-            <p className="hero-description">Your journey, one verse at a time. Pick up wherever you are.</p>
-            <div className="hero-stats">
-              <div><strong>{progress.completedAyahs.toLocaleString()}</strong><span>Ayahs read</span></div>
-              <i />
-              <div><strong>{progress.completedSurahs}<span className="stat-out-of"> / 114</span></strong><span>Surahs complete</span></div>
-            </div>
-            <Link href={lastEntry ? "/tracker" : "/tracker"} className="button button-light" data-testid="button-continue-reading">
-              {lastEntry ? "Continue reading" : "Start your journey"} <ArrowRight size={17} />
-            </Link>
-          </div>
-          <div className="hero-progress" aria-label={`${progress.percentage.toFixed(1)} percent of the Quran completed`}>
-            <div className="circle-progress" style={{ "--progress": `${progress.percentage}%` } as CSSProperties}>
-              <div className="circle-inner"><strong>{progress.percentage.toFixed(1)}<small>%</small></strong><span>complete</span></div>
-            </div>
-            <span className="circle-label">{progress.remainingAyahs.toLocaleString()} Ayahs to go</span>
-            <span className="hero-decoration hero-decoration-one" />
-            <span className="hero-decoration hero-decoration-two" />
-          </div>
-          <span className="hero-leaf leaf-one" aria-hidden="true">✳</span>
-          <span className="hero-leaf leaf-two" aria-hidden="true">✳</span>
-        </article>
-
-        <div className="side-stats">
-          <article className="streak-card card">
-            <div className="mini-card-heading"><span className="streak-icon"><Sparkles size={17} /></span><span>Reading streak</span><span className="mini-card-more">TODAY</span></div>
-            <div className="streak-number">{streak.current}<span> days</span></div>
-            <p>{streak.current > 0 ? "You showed up for your journey." : "Your next reading can start a streak."}</p>
-            <div className="streak-footer"><span>Longest streak</span><strong>{streak.longest} days</strong></div>
-          </article>
-          <article className="gems-card card">
-            <div className="mini-card-heading"><span className="gem-icon"><Gem size={17} /></span><span>Gems collected</span></div>
-            <div className="gems-count">{gems}<span> gems</span></div>
-            <div className="gem-shapes" aria-hidden="true"><Gem size={37} /><Gem size={22} /><Gem size={14} /></div>
-            <p>Little reminders of how far you have come.</p>
-          </article>
-        </div>
-      </section>
-
-      <section className="dashboard-lower">
-        <article className="daily-card card">
-          <div className="section-title-row">
-            <div><p className="eyebrow">YOUR DAILY WIRD</p><h2>Today’s reading</h2></div>
-            {planDay && <span className="day-pill">Day {planDay} of 30</span>}
-          </div>
-          {planDay === null && planPhase === "not-configured" ? (
-            <div className="goal-setup-inline">
-              <div className="goal-setup-mark"><MoonStar size={22} /></div>
-              <div><strong>Set a date to begin your 30-day plan</strong><p>Your daily portions will be ready when you are.</p></div>
-              <Link href="/settings" className="text-action" data-testid="link-configure-goal">Set up <ArrowRight size={15} /></Link>
-            </div>
-          ) : planDay === null ? (
-            <div className="goal-setup-inline">
-              <div className="goal-setup-mark">{planPhase === "upcoming" ? <MoonStar size={22} /> : <CheckCircle2 size={22} />}</div>
-              <div><strong>{planPhase === "upcoming" ? `Your plan begins ${new Intl.DateTimeFormat("en", { month: "long", day: "numeric" }).format(new Date(`${data.goalStartDate}T12:00:00`))}` : "Your 30-day plan has ended"}</strong><p>{planPagesDone} of {planPagesTotal} plan pages completed. Your progress stays saved.</p></div>
-              <Link href="/settings" className="text-action" data-testid="link-edit-goal">Edit plan <ArrowRight size={15} /></Link>
-            </div>
-          ) : (
-            <>
-              <div className="daily-summary"><div><strong>{donePages}<span> / {todayTarget}</span></strong><span>pages completed today</span></div><div className="daily-progress" role="progressbar" aria-label="Today's page goal" aria-valuenow={donePages} aria-valuemin={0} aria-valuemax={todayTarget}><span style={{ width: `${todayTarget ? Math.min(100, donePages / todayTarget * 100) : 0}%` }} /></div></div>
-              <div className="plan-progress-summary">
-                <div><span>30-day plan</span><strong>{planPagesDone} <small>of {planPagesTotal} pages</small></strong></div>
-                <div className="daily-progress" role="progressbar" aria-label="30-day reading plan pages completed" aria-valuenow={planPagesDone} aria-valuemin={0} aria-valuemax={planPagesTotal}><span style={{ width: `${planPagesTotal ? Math.min(100, planPagesDone / planPagesTotal * 100) : 0}%` }} /></div>
-              </div>
-              <div className="portion-list">
-                {PORTION_NAMES.map((name, index) => (
-                  <button key={name} className={`portion-row${checks[index] ? " is-checked" : ""}`} onClick={() => togglePortion(index)} aria-pressed={Boolean(checks[index])} data-testid={`button-portion-${name.toLowerCase()}`}>
-                    <span className="portion-check">{checks[index] && <Check size={13} />}</span>
-                    <span className="portion-name">{name}</span><span className="portion-time">{portionTargets[index]} pages</span>
-                    <span className="portion-complete">{checks[index] ? "Done" : "Mark done"}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="schedule-note"><CircleHelp size={14} /> Your plan is a page target, not a Juz boundary.</p>
-            </>
-          )}
-        </article>
-
-        <article className="resume-card card">
-          <div className="section-title-row">
-            <div><p className="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Last position</h2></div>
-            <span className="resume-book-icon"><BookOpen size={19} /></span>
-          </div>
-          {lastEntry ? (
-            <>
-              <div className="resume-surah"><span className="resume-number">{String(lastEntry.surahId).padStart(2, "0")}</span><div><strong>{getSurah(lastEntry.surahId).name}</strong><span>Ayah {lastEntry.ayah}{lastEntry.page ? ` · Page ${lastEntry.page}` : ""}</span></div><span className="arabic-small" lang="ar" dir="rtl">{getSurah(lastEntry.surahId).arabic}</span></div>
-              <p className="resume-date">Saved {new Intl.DateTimeFormat("en", { month: "long", day: "numeric" }).format(new Date(`${lastEntry.date}T12:00:00`))}</p>
-              <Link href="/tracker" className="button button-outline button-full" data-testid="button-update-position">Update reading position <ArrowRight size={16} /></Link>
-            </>
-          ) : (
-            <div className="empty-resume"><BookOpen size={25} /><p>Your saved reading position will appear here.</p><Link href="/tracker" className="text-action" data-testid="link-add-reading">Add your first entry <ArrowRight size={15} /></Link></div>
-          )}
-          {progress.pagesCompleted > 0 && <div className="pages-read-note"><span>{progress.pagesCompleted}</span> of 604 Mushaf pages reached</div>}
-        </article>
-      </section>
-
-      <section className="surah-preview card">
-        <div className="section-title-row"><div><p className="eyebrow">A CLOSER LOOK</p><h2>Surah progress</h2></div><Link className="text-action" href="/quran" data-testid="link-view-all-surahs">View all 114 <ArrowRight size={15} /></Link></div>
-        {progress.surahs.filter((surah) => surah.completed > 0).length === 0 ? (
-          <div className="surah-empty">Your progress across each Surah will show here as you read.</div>
-        ) : (
-          <div className="surah-preview-list">
-            {progress.surahs.filter((surah) => surah.completed > 0).slice(0, 3).map((surah) => <SurahProgressRow key={surah.id} surah={surah} />)}
-          </div>
-        )}
-      </section>
-      <p className="local-data-footnote"><ShieldCheck size={15} /> Your reading activity stays in this browser. <Link href="/settings">Back up your data</Link></p>
-    </>
-  );
-}
-
-type SurahProgress = ReturnType<typeof getOverallProgress>["surahs"][number];
-
-function SurahProgressRow({ surah, onSelect }: { surah: SurahProgress; onSelect?: (surah: SurahProgress) => void }) {
-  const content = (
-    <>
-      <span className="surah-index">{String(surah.id).padStart(2, "0")}</span>
-      <span className="surah-row-name"><strong>{surah.name}</strong><span>{surah.completed} of {surah.verses} Ayahs</span></span>
-      <span className="surah-row-arabic" lang="ar" dir="rtl">{surah.arabic}</span>
-      <span className="surah-row-progress" role="progressbar" aria-label={`${surah.name} progress`} aria-valuenow={surah.completed} aria-valuemin={0} aria-valuemax={surah.verses}>
-        <span className="progress-track"><i style={{ width: `${surah.percentage}%` }} /></span>
-        <span className="surah-percent">{Math.round(surah.percentage)}%</span>
-      </span>
-      <span className={`status-tag ${surah.status === "Completed" ? "status-complete" : "status-progress"}`}>{surah.status}</span>
-    </>
-  );
-  if (onSelect) {
-    return <button className="surah-row surah-row-button" onClick={() => onSelect(surah)} data-testid={`button-surah-row-${surah.id}`}>{content}</button>;
-  }
-  return <div className="surah-row">{content}</div>;
-}
-
-function TrackerPage({ data, update }: { data: WirdyData; update: (change: (data: WirdyData) => WirdyData) => void }) {
-  const lastEntry = [...data.readingEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
+  // Daily Reading Log form state
   const [surahId, setSurahId] = useState(String(lastEntry?.surahId ?? 1));
   const [ayah, setAyah] = useState(String(lastEntry?.ayah ?? 1));
   const [page, setPage] = useState(lastEntry?.page ? String(lastEntry.page) : "");
-  const [date, setDate] = useState(localDateString());
+  const [date, setDate] = useState(today);
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [youtubeTimestamp, setYoutubeTimestamp] = useState("");
+  const [mp3Minutes, setMp3Minutes] = useState("");
+  const [mp3Source, setMp3Source] = useState("");
   const [notes, setNotes] = useState("");
-  const [notice, setNotice] = useState("");
-  const selectedSurah = getSurah(Number(surahId));
-  const history = [...data.readingEntries].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const [formError, setFormError] = useState("");
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
-  const saveEntry = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const ayahValue = Number(ayah);
-    const pageValue = page ? Number(page) : null;
-    if (!Number.isInteger(ayahValue) || ayahValue < 1 || ayahValue > selectedSurah.verses) {
-      setNotice(`Choose an Ayah from 1 to ${selectedSurah.verses}.`);
-      return;
+  // Goal customization inline drawer
+  const [showGoalCustomize, setShowGoalCustomize] = useState(false);
+  const [goalStartInput, setGoalStartInput] = useState(data.goalStartDate ?? "");
+  const [targetInputs, setTargetInputs] = useState(data.portionTargets.map(String));
+  const [reminderEnabled, setReminderEnabled] = useState(Boolean(data.reminderEnabled));
+  const [reminderTime, setReminderTime] = useState(data.reminderTime ?? "06:00");
+  const [goalNotice, setGoalNotice] = useState("");
+
+  // Surah Reference Table state
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [selectedSurahModal, setSelectedSurahModal] = useState<SurahProgress | null>(null);
+
+  // Backup & Data dialog
+  const [backupDialogOpen, setBackupDialogOpen] = useState(false);
+  const [backupNotice, setBackupNotice] = useState("");
+
+  const logFormRef = useRef<HTMLElement | null>(null);
+  const selectedSurah = getSurah(Number(surahId));
+
+  // Optional gentle in-browser reminder check once per minute when enabled
+  useEffect(() => {
+    if (!data.reminderEnabled || !data.reminderTime) return;
+    let lastNotifiedDate = "";
+    const interval = window.setInterval(() => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const currentDay = localDateString(now);
+      if (`${hh}:${mm}` === data.reminderTime && lastNotifiedDate !== currentDay) {
+        lastNotifiedDate = currentDay;
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("MyWirdy — Daily Quran Reminder", {
+            body: "Take a quiet moment for your daily Quran reading.",
+          });
+        } else {
+          setCelebration({
+            title: "Daily reading reminder",
+            body: "Take a quiet moment for your daily Quran reading when you are ready.",
+          });
+        }
+      }
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [data.reminderEnabled, data.reminderTime]);
+
+  const togglePortion = (index: number) => {
+    const nextChecked = !todayChecks[index];
+    update((current) => {
+      const currentChecks = current.portionChecks[today] ?? [false, false, false, false, false];
+      const nextChecks = [...currentChecks];
+      nextChecks[index] = !nextChecks[index];
+      return { ...current, portionChecks: { ...current.portionChecks, [today]: nextChecks } };
+    });
+    if (nextChecked) {
+      const completedAfter = todayChecks.filter(Boolean).length + 1;
+      if (completedAfter === PORTION_NAMES.length) {
+        setCelebration({
+          title: "Today's reading goal complete",
+          body: `You completed all ${todayTarget} pages across today's five prayers.`,
+        });
+      }
     }
-    if (pageValue !== null && (!Number.isInteger(pageValue) || pageValue < 1 || pageValue > 604)) {
-      setNotice("Madinah Mushaf page must be between 1 and 604.");
-      return;
-    }
-    const entry: ReadingEntry = { id: newId(), surahId: selectedSurah.id, ayah: ayahValue, page: pageValue, date, notes: notes.trim() };
-    update((current) => ({ ...current, readingEntries: [entry, ...current.readingEntries] }));
-    setNotice("Your reading position is saved on this device.");
-    setNotes("");
   };
 
-  return (
-    <>
-      <PageHeading eyebrow="YOUR READING SPACE" title="Reading tracker" subtitle="Save your place in the Mushaf and return to it whenever you’re ready." />
-      <div className="tracker-layout">
-        <section className="form-card card">
-          <div className="form-card-heading"><div className="form-icon"><BookOpen size={20} /></div><div><h2>Save a reading position</h2><p>Your Surah and Ayah are the main reference. Page number is optional.</p></div></div>
-          <form className="reading-form" onSubmit={saveEntry}>
-            <div className="field-grid">
-              <label className="field"><span>Surah <i>Required</i></span><select value={surahId} onChange={(event) => { setSurahId(event.target.value); setAyah("1"); }} data-testid="select-reading-surah">{SURAHS.map((surah) => <option key={surah.id} value={surah.id}>{String(surah.id).padStart(3, "0")} · {surah.name} ({surah.verses})</option>)}</select></label>
-              <label className="field"><span>Last Ayah read <i>Required</i></span><div className="input-with-suffix"><input type="number" min="1" max={selectedSurah.verses} value={ayah} onChange={(event) => setAyah(event.target.value)} required data-testid="input-reading-ayah" /><span>of {selectedSurah.verses}</span></div></label>
-              <label className="field"><span>Madinah Mushaf page <i>Optional</i></span><div className="input-with-suffix"><input type="number" min="1" max="604" value={page} onChange={(event) => setPage(event.target.value)} placeholder="1–604" data-testid="input-reading-page" /><span>/ 604</span></div></label>
-              <label className="field"><span>Date <i>Required</i></span><input type="date" value={date} max={localDateString()} onChange={(event) => setDate(event.target.value)} required data-testid="input-reading-date" /></label>
-            </div>
-            <label className="field"><span>Personal note <i>Optional</i></span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} maxLength={400} placeholder="A thought to return to, or a reminder for next time…" data-testid="input-reading-notes" /></label>
-            {notice && <p className="form-notice" role="status" data-testid="status-reading-save">{notice}</p>}
-            <button className="button button-primary" type="submit" data-testid="button-save-reading"><Check size={17} /> Save reading position</button>
-          </form>
-        </section>
-        <aside className="tracker-tip card">
-          <span className="tip-icon"><Heart size={18} /></span><p className="eyebrow">A GENTLE REMINDER</p><h3>Start from where you are.</h3><p>Every saved session adds to your history. Your progress is counted only up to the furthest Ayah reached in each Surah, so updating a position never counts an Ayah twice.</p>
-          <div className="tip-divider" /><div className="tip-private"><LockKeyhole size={16} /><span>Only saved on this device</span></div>
-        </aside>
-      </div>
+  const announceNewEntry = (nextEntries: ReadingEntry[], surahName: string, ayahNum: number) => {
+    const beforeMilestones = calculateMilestones(data.readingEntries).milestones;
+    const afterMilestones = calculateMilestones(nextEntries).milestones;
+    const newlyEarned = afterMilestones.filter(
+      (item) => item.earned && !beforeMilestones.find((prev) => prev.id === item.id)?.earned,
+    );
 
-      <section className="history-section card">
-        <div className="section-title-row"><div><p className="eyebrow">YOUR RECENT SESSIONS</p><h2>Reading history</h2></div><span className="history-count">{history.length} {history.length === 1 ? "entry" : "entries"}</span></div>
-        {history.length === 0 ? <div className="empty-state"><BookOpen size={25} /><strong>Your reading history will appear here.</strong><span>Save a reading position above to get started.</span></div> : (
-          <div className="history-list">
-            {history.map((entry) => <ReadingHistoryItem key={entry.id} entry={entry} />)}
-          </div>
-        )}
-      </section>
-    </>
-  );
-}
+    if (newlyEarned.length > 0) {
+      const first = newlyEarned[0];
+      setCelebration({
+        title: `Milestone reached: ${first.label} (+${first.gems} ${first.gems === 1 ? "Gem" : "Gems"})`,
+        body: `Saved ${surahName}, Ayah ${ayahNum}. ${first.description}.`,
+      });
+    } else {
+      const message = SAVE_ENCOURAGEMENTS[nextEntries.length % SAVE_ENCOURAGEMENTS.length];
+      setCelebration({
+        title: `Saved ${surahName}, Ayah ${ayahNum}`,
+        body: message,
+      });
+    }
+  };
 
-function ReadingHistoryItem({ entry }: { entry: ReadingEntry }) {
-  const surah = getSurah(entry.surahId);
-  return (
-    <article className="history-item" data-testid={`history-entry-${entry.id}`}>
-      <span className="history-date">{new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(`${entry.date}T12:00:00`))}</span>
-      <span className="history-surah-number">{String(entry.surahId).padStart(2, "0")}</span>
-      <div className="history-info"><strong>{surah.name}</strong><span>Last read: Ayah {entry.ayah}{entry.page ? ` · Page ${entry.page}` : ""}</span>{entry.notes && <p>{entry.notes}</p>}</div>
-      <span className="history-arabic" lang="ar" dir="rtl">{surah.arabic}</span>
-    </article>
-  );
-}
-
-function QuranPage({ data, update }: { data: WirdyData; update: (change: (data: WirdyData) => WirdyData) => void }) {
-  const progress = useMemo(() => getOverallProgress(data.readingEntries), [data.readingEntries]);
-  const [filter, setFilter] = useState("All Surahs");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<SurahProgress | null>(null);
-  const visibleSurahs = progress.surahs.filter((surah) => {
-    const matchesFilter = filter === "All Surahs" || surah.status === filter;
-    const matchesSearch = `${surah.id} ${surah.name} ${surah.arabic}`.toLowerCase().includes(search.toLowerCase());
-    return matchesFilter && matchesSearch;
-  });
-
-  return (
-    <>
-      <PageHeading eyebrow="THE WHOLE QURAN, AT YOUR PACE" title="Quran progress" subtitle="A clear view of where you’ve been, where you are, and what remains." />
-      <section className="quran-overview card">
-        <div className="quran-overview-main"><span className="overview-icon"><BookOpen size={21} /></span><div><p className="eyebrow">OVERALL COMPLETION</p><strong>{progress.percentage.toFixed(1)}%</strong><span>{progress.completedAyahs.toLocaleString()} of {(progress.completedAyahs + progress.remainingAyahs).toLocaleString()} Ayahs read</span></div></div>
-        <div className="overview-bar-wrap"><div className="overview-bar" role="progressbar" aria-label="Overall Quran completion" aria-valuenow={Math.round(progress.percentage)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress.percentage}%` }} /></div><span>{progress.remainingAyahs.toLocaleString()} Ayahs remaining</span></div>
-        <div className="overview-divider" />
-        <div className="overview-stat"><strong>{progress.completedSurahs}</strong><span>Surahs completed</span></div>
-        <div className="overview-stat"><strong>{progress.remainingSurahs}</strong><span>Surahs remaining</span></div>
-        <div className="overview-stat"><strong>{progress.pagesCompleted}<small> / 604</small></strong><span>Highest page saved</span></div>
-      </section>
-
-      <div className="surah-controls">
-        <div className="filter-pills" role="group" aria-label="Filter Surahs">
-          {["All Surahs", "Not started", "In progress", "Completed"].map((option) => <button key={option} className={`filter-pill${filter === option ? " selected" : ""}`} onClick={() => setFilter(option)} aria-pressed={filter === option} data-testid={`filter-${option.toLowerCase().replaceAll(" ", "-")}`}>{option}<span>{option === "All Surahs" ? 114 : progress.surahs.filter((surah) => surah.status === option).length}</span></button>)}
-        </div>
-        <label className="search-field"><Search size={17} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a Surah" aria-label="Find a Surah" data-testid="input-search-surah" /></label>
-      </div>
-      <section className="surah-list card" aria-label="Surahs in Quran order">
-        <div className="surah-list-heading"><span>SURAH</span><span>ARABIC</span><span>PROGRESS</span><span>STATUS</span></div>
-        {visibleSurahs.length === 0 ? <div className="empty-state"><Search size={24} /><strong>No Surahs match your search.</strong><span>Try another name or change the filter.</span></div> : visibleSurahs.map((surah) => <SurahProgressRow key={surah.id} surah={surah} onSelect={setSelected} />)}
-      </section>
-
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        {selected && <SurahDetailDialog surah={selected} onSave={(ayahValue, pageValue) => {
-        const entry: ReadingEntry = { id: newId(), surahId: selected.id, ayah: ayahValue, page: pageValue, date: localDateString(), notes: "" };
-        update((current) => ({ ...current, readingEntries: [entry, ...current.readingEntries] }));
-        setSelected(null);
-        }} />}
-      </Dialog>
-    </>
-  );
-}
-
-function SurahDetailDialog({ surah, onSave }: { surah: SurahProgress; onSave: (ayah: number, page: number | null) => void }) {
-  const [ayah, setAyah] = useState(String(Math.max(1, surah.completed)));
-  const [page, setPage] = useState("");
-  return (
-    <DialogContent className="surah-dialog card" data-testid="dialog-surah-details">
-        <p className="eyebrow">SURAH {String(surah.id).padStart(3, "0")}</p>
-        <div className="dialog-surah-title"><DialogTitle id="surah-dialog-title">{surah.name}</DialogTitle><span lang="ar" dir="rtl">{surah.arabic}</span></div>
-        <DialogDescription className="dialog-translation">{surah.translation} · {surah.verses} Ayahs</DialogDescription>
-        <div className="dialog-progress"><span className="progress-track"><i style={{ width: `${surah.percentage}%` }} /></span><strong>{Math.round(surah.percentage)}%</strong></div>
-        <p className="dialog-progress-copy">{surah.completed} Ayahs completed · {surah.remaining} remaining</p>
-        <form className="dialog-form" onSubmit={(event) => { event.preventDefault(); const pageNumber = page ? Number(page) : null; if (Number(ayah) >= 1 && Number(ayah) <= surah.verses && (pageNumber === null || (pageNumber >= 1 && pageNumber <= 604))) onSave(Number(ayah), pageNumber); }}>
-          <label className="field"><span>Last Ayah read</span><input type="number" min="1" max={surah.verses} value={ayah} onChange={(event) => setAyah(event.target.value)} required data-testid="input-dialog-ayah" /></label>
-          <label className="field"><span>Mushaf page <i>Optional</i></span><input type="number" min="1" max="604" value={page} onChange={(event) => setPage(event.target.value)} placeholder={`${surah.pageStart}–${surah.pageEnd}`} data-testid="input-dialog-page" /></label>
-          <button className="button button-primary" type="submit" data-testid="button-save-surah-progress">Save progress <Check size={16} /></button>
-        </form>
-    </DialogContent>
-  );
-}
-
-function BookmarkForm({ onSave }: { onSave: (bookmark: AudioBookmark) => void }) {
-  const [type, setType] = useState<"youtube" | "audio">("youtube");
-  const [source, setSource] = useState("");
-  const [reciter, setReciter] = useState("");
-  const [surahId, setSurahId] = useState("1");
-  const [ayah, setAyah] = useState("");
-  const [hours, setHours] = useState("0");
-  const [minutes, setMinutes] = useState("0");
-  const [seconds, setSeconds] = useState("0");
-  const [notes, setNotes] = useState("");
-  const [notice, setNotice] = useState("");
-  const currentSurah = getSurah(Number(surahId));
-  const save = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveReading = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const time = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
-    const ayahValue = ayah ? Number(ayah) : null;
-    if (type === "youtube") {
-      try {
-        const url = new URL(source);
-        if (!["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(url.hostname)) throw new Error();
-      } catch {
-        setNotice("Enter a valid YouTube video link.");
+    setFormError("");
+
+    const ayahValue = Number(ayah);
+    if (!Number.isInteger(ayahValue) || ayahValue < 1 || ayahValue > selectedSurah.verses) {
+      setFormError(`Choose an Ayah between 1 and ${selectedSurah.verses} for ${selectedSurah.name}.`);
+      return;
+    }
+
+    const pageValue = page.trim() ? Number(page) : null;
+    if (pageValue !== null && (!Number.isInteger(pageValue) || pageValue < 1 || pageValue > 604)) {
+      setFormError("Madinah Mushaf page number must be between 1 and 604.");
+      return;
+    }
+
+    const cleanYoutubeUrl = youtubeUrl.trim();
+    if (cleanYoutubeUrl && !isValidYouTubeUrl(cleanYoutubeUrl)) {
+      setFormError("Please enter a valid YouTube link (youtube.com or youtu.be), or leave it blank.");
+      return;
+    }
+
+    let parsedYoutubeSeconds: number | null = null;
+    if (youtubeTimestamp.trim()) {
+      parsedYoutubeSeconds = parseTimestampToSeconds(youtubeTimestamp);
+      if (parsedYoutubeSeconds === null) {
+        setFormError("Enter the YouTube timestamp as MM:SS or HH:MM:SS (for example, 14:25 or 01:12:30).");
         return;
       }
     }
-    if (type === "audio" && !source.trim()) { setNotice("Enter an audio source or file name."); return; }
-    if (ayahValue !== null && (!Number.isInteger(ayahValue) || ayahValue < 1 || ayahValue > currentSurah.verses)) { setNotice(`Choose an Ayah from 1 to ${currentSurah.verses}.`); return; }
-    if (![Number(hours), Number(minutes), Number(seconds)].every(Number.isInteger) || Number(hours) < 0 || Number(minutes) < 0 || Number(minutes) > 59 || Number(seconds) < 0 || Number(seconds) > 59) {
-      setNotice("Enter a valid timestamp. Minutes and seconds should be 0–59.");
+
+    const parsedMp3Minutes = mp3Minutes.trim() ? Number(mp3Minutes) : null;
+    if (parsedMp3Minutes !== null && (Number.isNaN(parsedMp3Minutes) || parsedMp3Minutes < 0 || parsedMp3Minutes > 1440)) {
+      setFormError("MP3 minutes listened should be a number between 0 and 1440.");
       return;
     }
-    onSave({ id: newId(), type, source: source.trim(), reciter: reciter.trim(), surahId: Number(surahId), ayah: ayahValue, seconds: time, notes: notes.trim() });
-    setSource(""); setReciter(""); setAyah(""); setHours("0"); setMinutes("0"); setSeconds("0"); setNotes("");
-    setNotice("Your bookmark is saved separately from your reading position.");
+
+    const entry: ReadingEntry = {
+      id: newId(),
+      surahId: selectedSurah.id,
+      ayah: ayahValue,
+      page: pageValue,
+      date,
+      notes: notes.trim(),
+      ...(cleanYoutubeUrl ? { youtubeUrl: cleanYoutubeUrl } : {}),
+      ...(parsedYoutubeSeconds !== null ? { youtubeSeconds: parsedYoutubeSeconds } : {}),
+      ...(mp3Source.trim() ? { mp3Source: mp3Source.trim() } : {}),
+      ...(parsedMp3Minutes !== null ? { mp3Minutes: parsedMp3Minutes } : {}),
+    };
+
+    const nextEntries = [entry, ...data.readingEntries];
+    update((current) => ({ ...current, readingEntries: nextEntries }));
+    announceNewEntry(nextEntries, selectedSurah.name, ayahValue);
+
+    setYoutubeUrl("");
+    setYoutubeTimestamp("");
+    setMp3Minutes("");
+    setMp3Source("");
+    setNotes("");
   };
-  return (
-    <section className="form-card card bookmark-form-card">
-      <div className="form-card-heading"><div className="form-icon"><Plus size={20} /></div><div><h2>Save a listening place</h2><p>Your audio bookmarks stay independent from your Mushaf position.</p></div></div>
-      <form className="reading-form" onSubmit={save}>
-        <div className="bookmark-type-picker" role="group" aria-label="Bookmark type">
-          <button type="button" className={`bookmark-type${type === "youtube" ? " selected" : ""}`} onClick={() => setType("youtube")} aria-pressed={type === "youtube"} data-testid="button-type-youtube"><Youtube size={19} /> YouTube</button>
-          <button type="button" className={`bookmark-type${type === "audio" ? " selected" : ""}`} onClick={() => setType("audio")} aria-pressed={type === "audio"} data-testid="button-type-audio"><AudioLines size={19} /> MP3 / audio</button>
-        </div>
-        <label className="field"><span>{type === "youtube" ? "YouTube video URL" : "Audio source or file name"} <i>Required</i></span><input type={type === "youtube" ? "url" : "text"} value={source} onChange={(event) => setSource(event.target.value)} required placeholder={type === "youtube" ? "https://www.youtube.com/watch?v=…" : "Paste a URL or name the audio file"} data-testid="input-bookmark-source" /></label>
-        <div className="field-grid">
-          <label className="field"><span>Qari / reciter <i>Optional</i></span><input value={reciter} onChange={(event) => setReciter(event.target.value)} placeholder="Reciter name" data-testid="input-bookmark-reciter" /></label>
-          <label className="field"><span>Surah <i>Required</i></span><select value={surahId} onChange={(event) => setSurahId(event.target.value)} data-testid="select-bookmark-surah">{SURAHS.map((surah) => <option value={surah.id} key={surah.id}>{surah.name}</option>)}</select></label>
-          <label className="field"><span>Last Ayah <i>Optional</i></span><div className="input-with-suffix"><input type="number" min="1" max={currentSurah.verses} value={ayah} onChange={(event) => setAyah(event.target.value)} placeholder="—" data-testid="input-bookmark-ayah" /><span>of {currentSurah.verses}</span></div></label>
-        </div>
-        <fieldset className="timestamp-field"><legend>Paused at <i>Hours, minutes, seconds</i></legend><div className="timestamp-inputs">{[["Hours", hours, setHours], ["Minutes", minutes, setMinutes], ["Seconds", seconds, setSeconds]].map(([label, value, setter]) => <label key={String(label)}><input aria-label={String(label)} type="number" min="0" max={label === "Hours" ? 99 : 59} value={String(value)} onChange={(event) => (setter as (value: string) => void)(event.target.value)} data-testid={`input-timestamp-${String(label).toLowerCase()}`} /><span>{String(label).slice(0, 1).toLowerCase()}</span></label>)}</div></fieldset>
-        <label className="field"><span>Note <i>Optional</i></span><textarea rows={2} maxLength={400} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="An optional reminder…" data-testid="input-bookmark-notes" /></label>
-        {notice && <p className="form-notice" role="status" data-testid="status-bookmark-save">{notice}</p>}
-        <button className="button button-primary" type="submit" data-testid="button-save-bookmark"><Check size={17} /> Save audio bookmark</button>
-      </form>
-    </section>
-  );
-}
 
-function formatTimestamp(totalSeconds: number) {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor(totalSeconds % 3600 / 60);
-  const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
-}
-
-function getResumableYouTubeUrl(source: string, timestamp: number) {
-  const url = new URL(source);
-  url.searchParams.set("t", `${timestamp}s`);
-  return url.toString();
-}
-
-function BookmarkItem({ bookmark, onDelete, isActive, setActive }: { bookmark: AudioBookmark; onDelete: () => void; isActive: boolean; setActive: () => void }) {
-  const surah = getSurah(bookmark.surahId);
-  const validSourceUrl = bookmark.type === "audio" && /^https?:\/\//i.test(bookmark.source);
-  const directAudio = validSourceUrl && /\.(mp3|m4a|aac|ogg|wav)(?:$|[?#])/i.test(bookmark.source);
-  const openSource = () => {
-    if (!validSourceUrl) return;
-    const url = new URL(bookmark.source);
-    url.hash = `t=${bookmark.seconds}`;
-    window.open(url.toString(), "_blank", "noopener,noreferrer");
+  const handleQuickUpdateSurah = (surah: SurahProgress, ayahValue: number, pageValue: number | null) => {
+    const entry: ReadingEntry = {
+      id: newId(),
+      surahId: surah.id,
+      ayah: ayahValue,
+      page: pageValue,
+      date: today,
+      notes: "",
+    };
+    const nextEntries = [entry, ...data.readingEntries];
+    update((current) => ({ ...current, readingEntries: nextEntries }));
+    announceNewEntry(nextEntries, surah.name, ayahValue);
+    setSelectedSurahModal(null);
   };
-  return (
-    <article className="bookmark-item card" data-testid={`bookmark-${bookmark.id}`}>
-      <div className={`bookmark-icon ${bookmark.type === "youtube" ? "youtube-icon" : "audio-icon"}`}>{bookmark.type === "youtube" ? <Youtube size={19} /> : <AudioLines size={19} />}</div>
-      <div className="bookmark-body">
-        <div className="bookmark-heading"><span className="bookmark-type-label">{bookmark.type === "youtube" ? "YOUTUBE" : "MP3 / AUDIO"}</span><button className="icon-button delete-button" aria-label={`Delete ${bookmark.type} bookmark for ${surah.name}`} onClick={onDelete} data-testid={`button-delete-bookmark-${bookmark.id}`}><Trash2 size={16} /></button></div>
-        <h3>{bookmark.reciter || (bookmark.type === "youtube" ? "YouTube recitation" : "Audio bookmark")}</h3>
-        <p className="bookmark-surah">{surah.name}{bookmark.ayah ? ` · Ayah ${bookmark.ayah}` : ""}</p>
-        <div className="bookmark-meta"><span><Clock3 size={14} /> {formatTimestamp(bookmark.seconds)}</span><span>{bookmark.source}</span></div>
-        {bookmark.notes && <p className="bookmark-note">{bookmark.notes}</p>}
-        <div className="bookmark-actions">
-          {bookmark.type === "youtube" ? <a className="button button-primary button-small" href={getResumableYouTubeUrl(bookmark.source, bookmark.seconds)} target="_blank" rel="noreferrer" data-testid={`button-resume-bookmark-${bookmark.id}`}><ArrowRight size={15} /> Resume on YouTube</a> : directAudio ? <button className="button button-primary button-small" onClick={setActive} data-testid={`button-resume-bookmark-${bookmark.id}`}><Headphones size={15} /> {isActive ? "Audio loaded below" : "Resume audio"}</button> : validSourceUrl ? <button className="button button-outline button-small" onClick={openSource} data-testid={`button-resume-bookmark-${bookmark.id}`}><ArrowRight size={15} /> Open audio source</button> : <span className="resume-unavailable">A source link is needed to reopen audio here.</span>}
-        </div>
-        {directAudio && isActive && <audio className="audio-player" controls preload="metadata" src={bookmark.source} onLoadedMetadata={(event) => { event.currentTarget.currentTime = bookmark.seconds; }} aria-label={`Resume ${surah.name} audio from ${formatTimestamp(bookmark.seconds)}`} data-testid={`audio-player-${bookmark.id}`} />}
-      </div>
-    </article>
-  );
-}
 
-function BookmarksPage({ data, update }: { data: WirdyData; update: (change: (data: WirdyData) => WirdyData) => void }) {
-  const [activeAudio, setActiveAudio] = useState("");
-  const youtubeBookmarks = data.audioBookmarks.filter((bookmark) => bookmark.type === "youtube");
-  const audioBookmarks = data.audioBookmarks.filter((bookmark) => bookmark.type === "audio");
-  return (
-    <>
-      <PageHeading eyebrow="LISTENING, YOUR WAY" title="Audio bookmarks" subtitle="Keep your listening place separate from your Mushaf reading position." />
-      <div className="bookmarks-layout">
-        <BookmarkForm onSave={(bookmark) => update((current) => ({ ...current, audioBookmarks: [bookmark, ...current.audioBookmarks] }))} />
-        <aside className="audio-note-card card">
-          <span className="tip-icon audio-tip"><Headphones size={18} /></span><p className="eyebrow">LISTENING NOTES</p><h3>Your audio place is its own.</h3><p>Saving a listening timestamp never changes your Surah and Ayah reading position. You can follow along or listen on its own.</p><div className="tip-divider" /><p className="audio-note-small"><CircleHelp size={15} /> Direct audio resumes when your browser can play the linked file. Other sources open at the saved time when supported.</p>
-        </aside>
-      </div>
+  const handlePrefillFromSurah = (surah: SurahProgress) => {
+    setSurahId(String(surah.id));
+    setAyah(String(Math.min(surah.verses, Math.max(1, surah.completed || 1))));
+    setPage(String(surah.pageStart));
+    setSelectedSurahModal(null);
+    logFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
-      <BookmarkSection title="YouTube bookmarks" eyebrow="VIDEO RECITATIONS" icon={<Youtube size={17} />} items={youtubeBookmarks} activeAudio={activeAudio} setActiveAudio={setActiveAudio} update={update} empty="Your saved YouTube videos will appear here." />
-      <BookmarkSection title="MP3 / audio bookmarks" eyebrow="AUDIO FILES & LINKS" icon={<AudioLines size={17} />} items={audioBookmarks} activeAudio={activeAudio} setActiveAudio={setActiveAudio} update={update} empty="Your saved audio sources will appear here." />
-    </>
-  );
-}
+  const handleDeleteEntry = (entryId: string) => {
+    update((current) => ({
+      ...current,
+      readingEntries: current.readingEntries.filter((item) => item.id !== entryId),
+    }));
+  };
 
-function BookmarkSection({ title, eyebrow, icon, items, activeAudio, setActiveAudio, update, empty }: {
-  title: string; eyebrow: string; icon: ReactNode; items: AudioBookmark[]; activeAudio: string; setActiveAudio: (id: string) => void;
-  update: (change: (data: WirdyData) => WirdyData) => void; empty: string;
-}) {
-  return (
-    <section className="bookmark-section">
-      <div className="section-title-row"><div><p className="eyebrow">{eyebrow}</p><h2>{icon} {title}</h2></div><span className="history-count">{items.length}</span></div>
-      {items.length === 0 ? <div className="bookmark-empty card"><span>{icon}</span><p>{empty}</p></div> : <div className="bookmark-list">{items.map((bookmark) => <BookmarkItem key={bookmark.id} bookmark={bookmark} isActive={activeAudio === bookmark.id} setActive={() => setActiveAudio(bookmark.id)} onDelete={() => update((current) => ({ ...current, audioBookmarks: current.audioBookmarks.filter((item) => item.id !== bookmark.id) }))} />)}</div>}
-    </section>
-  );
-}
-
-function AchievementsPage({ data }: { data: WirdyData }) {
-  const progress = getOverallProgress(data.readingEntries);
-  const activityDates = Object.entries(data.portionChecks).filter(([, checks]) => checks.some(Boolean)).map(([date]) => date);
-  const streak = getStreaks(data.readingEntries, activityDates);
-  const { milestones, gems } = calculateMilestones(data.readingEntries);
-  return (
-    <>
-      <PageHeading eyebrow="SMALL MOMENTS, MEANINGFUL MILESTONES" title="Your achievements" subtitle="A gentle record of the steps you’ve taken. No leaderboards, no pressure." />
-      <section className="achievement-summary">
-        <article className="achievement-stat card"><span className="achievement-stat-icon streak-icon"><Sparkles size={19} /></span><span className="achievement-stat-label">Current streak</span><strong>{streak.current}<small> days</small></strong><span className="achievement-stat-detail">Longest: {streak.longest} days</span></article>
-        <article className="achievement-stat card"><span className="achievement-stat-icon gem-icon"><Gem size={19} /></span><span className="achievement-stat-label">Gems earned</span><strong>{gems}</strong><span className="achievement-stat-detail">For meaningful moments</span></article>
-        <article className="achievement-stat card"><span className="achievement-stat-icon surah-completed-icon"><CheckCircle2 size={19} /></span><span className="achievement-stat-label">Surahs completed</span><strong>{progress.completedSurahs}<small> / 114</small></strong><span className="achievement-stat-detail">{progress.completedAyahs.toLocaleString()} Ayahs reached</span></article>
-      </section>
-      <section className="milestones-section card">
-        <div className="section-title-row"><div><p className="eyebrow">YOUR MILESTONES</p><h2>Every step counts</h2></div><span className="symbolic-gem-note"><Gem size={14} /> Gems are symbolic, never purchasable</span></div>
-        <div className="milestone-list">
-          {milestones.map((milestone) => (
-            <article className={`milestone-row${milestone.earned ? " earned" : ""}`} key={milestone.id} data-testid={`milestone-${milestone.id}`}>
-              <span className="milestone-gem"><Gem size={20} /></span><div className="milestone-copy"><strong>{milestone.label}</strong><span>{milestone.earned ? "A beautiful moment in your journey." : "Waiting for you, whenever you’re ready."}</span></div>
-              <span className={`milestone-reward${milestone.special ? " special" : ""}`}>{milestone.gems} {milestone.gems === 1 ? "Gem" : "Gems"}</span>
-              {milestone.earned && <span className="milestone-check" aria-label="Earned"><Check size={14} /></span>}
-            </article>
-          ))}
-        </div>
-      </section>
-      <div className="gentle-note"><Heart size={17} /><p><strong>Progress is yours alone.</strong> A missed day never erases the reading you’ve already saved.</p></div>
-    </>
-  );
-}
-
-function SettingsPage({ data, update, reset, importData }: {
-  data: WirdyData; update: (change: (data: WirdyData) => WirdyData) => void; reset: () => void; importData: (data: WirdyData) => boolean;
-}) {
-  const [startDate, setStartDate] = useState(data.goalStartDate ?? "");
-  const [targets, setTargets] = useState(data.portionTargets.map(String));
-  const [goalNotice, setGoalNotice] = useState("");
-  const [backupNotice, setBackupNotice] = useState("");
-  const importFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const parsed: unknown = JSON.parse(await file.text());
-      if (!isValidWirdyData(parsed)) throw new Error("This file is not a valid MyWirdy backup.");
-      if (!window.confirm("Import this backup and replace the data saved in this browser?")) return;
-      setBackupNotice(importData(parsed) ? "Backup restored successfully." : "The backup could not be saved.");
-    } catch (error) {
-      setBackupNotice(error instanceof Error ? error.message : "Could not read this backup file.");
-    } finally {
-      event.target.value = "";
+  const handleSaveGoal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const numbers = targetInputs.map(Number);
+    if (
+      numbers.length !== PORTION_NAMES.length
+      || numbers.some((number) => !Number.isInteger(number) || number < 0 || number > 99)
+      || numbers.reduce((sum, value) => sum + value, 0) === 0
+    ) {
+      setGoalNotice("Enter page targets from 0 to 99, with at least 1 page per day.");
+      return;
     }
+
+    let notificationNote = "";
+    if (reminderEnabled && "Notification" in window && Notification.permission === "default") {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          notificationNote = " Browser notifications were not enabled; in-app reminders will still appear while open.";
+        }
+      } catch {
+        // Ignore permission errors in restricted contexts
+      }
+    }
+
+    update((current) => ({
+      ...current,
+      goalStartDate: goalStartInput || null,
+      portionTargets: numbers,
+      reminderEnabled,
+      reminderTime,
+    }));
+    setGoalNotice(`Daily reading plan saved.${notificationNote}`);
   };
+
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -759,62 +429,935 @@ function SettingsPage({ data, update, reset, importData }: {
     anchor.download = `mywirdy-backup-${localDateString()}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setBackupNotice("Your backup file has been downloaded.");
+    setBackupNotice("Backup file downloaded.");
   };
-  const saveGoal = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const numbers = targets.map(Number);
-    if (numbers.length !== 5 || numbers.some((number) => !Number.isInteger(number) || number < 0 || number > 99) || numbers.reduce((sum, value) => sum + value, 0) === 0) {
-      setGoalNotice("Enter page targets from 0 to 99, with at least one page per day.");
-      return;
+
+  const importFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!isValidWirdyData(parsed)) throw new Error("This file is not a valid MyWirdy backup.");
+      if (!window.confirm("Restore this backup and replace the data saved in this browser?")) return;
+      const ok = importData(parsed);
+      setBackupNotice(ok ? "Backup restored successfully." : "The backup could not be saved.");
+      if (ok) {
+        setGoalStartInput(parsed.goalStartDate ?? "");
+        setTargetInputs(parsed.portionTargets.map(String));
+      }
+    } catch (err) {
+      setBackupNotice(err instanceof Error ? err.message : "Could not read this backup file.");
+    } finally {
+      event.target.value = "";
     }
-    update((current) => ({ ...current, goalStartDate: startDate || null, portionTargets: numbers }));
-    setGoalNotice("Your 30-day reading goal is saved.");
   };
-  const clearAll = () => {
-    if (!window.confirm("Clear all MyWirdy reading positions, history, audio bookmarks, and goal progress from this browser? Export a backup first if you want to keep a copy.")) return;
+
+  const clearAllData = () => {
+    if (!window.confirm("Clear all saved MyWirdy progress, history, and goal settings from this browser?")) return;
     reset();
-    setStartDate("");
-    setTargets(["4", "4", "4", "4", "4"]);
-    setGoalNotice("");
-    setBackupNotice("Your saved MyWirdy data has been cleared from this browser.");
+    setGoalStartInput("");
+    setTargetInputs(["4", "4", "4", "4", "4"]);
+    setReminderEnabled(false);
+    setReminderTime("06:00");
+    setCelebration(null);
+    setBackupNotice("All saved data has been cleared from this browser.");
   };
+
+  const visibleSurahs = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return progress.surahs.filter((surah) => {
+      const matchesFilter = filter === "All" || surah.status === filter;
+      const matchesSearch = !query
+        || `${surah.id} ${surah.name} ${surah.arabic} ${surah.translation}`.toLowerCase().includes(query);
+      return matchesFilter && matchesSearch;
+    });
+  }, [progress.surahs, filter, search]);
+
+  const visibleHistory = showAllHistory ? sortedEntries : sortedEntries.slice(0, 5);
+  const formattedToday = new Intl.DateTimeFormat("en", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(new Date());
+
   return (
-    <>
-      <PageHeading eyebrow="YOUR PREFERENCES & YOUR DATA" title="Settings & backup" subtitle="Your reading journey belongs to you. Choose a goal and keep a copy of your data if you’d like." />
-      <div className="settings-layout">
-        <section className="settings-card card">
-          <div className="settings-section-heading"><span className="settings-icon"><MoonStar size={19} /></span><div><h2>30-day reading goal</h2><p>604-page Madinah Mushaf plan. Choose your first day and adjust the portions.</p></div></div>
-          <form className="settings-form" onSubmit={saveGoal}>
-            <label className="field"><span>Day 1 begins <i>Optional</i></span><input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} data-testid="input-goal-start-date" /></label>
-            <div className="target-fields">
-              <p className="field-label">Pages at each Salah <span>Standard: 4 pages each, with one extra page on days 7, 14, 21 and 28.</span></p>
-              {PORTION_NAMES.map((name, index) => <label className="target-input" key={name}><span>{name}</span><div><input type="number" min="0" max="99" value={targets[index] ?? "0"} onChange={(event) => setTargets((current) => current.map((target, targetIndex) => targetIndex === index ? event.target.value : target))} aria-label={`${name} page target`} data-testid={`input-goal-${name.toLowerCase()}`} /><span>pages</span></div></label>)}
+    <div className="single-page-app">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+
+      <header className="site-header">
+        <div className="container header-inner">
+          <a href="#top" className="brand" aria-label="MyWirdy">
+            <span className="brand-mark" aria-hidden="true"><MoonStar size={22} /></span>
+            <span className="brand-text">
+              <strong className="brand-word">my<span>wirdy</span></strong>
+              <small className="brand-tagline">Ramadan Quran Tracker</small>
+            </span>
+          </a>
+
+          <nav className="section-jumps" aria-label="Jump to section">
+            <a href="#goal-section" data-testid="jump-goal">Today’s Goal</a>
+            <a href="#log-section" data-testid="jump-log">Daily Log</a>
+            <a href="#milestones-section" data-testid="jump-milestones">Milestones</a>
+            <a href="#surahs-section" data-testid="jump-surahs">114 Surahs</a>
+          </nav>
+
+          <button
+            type="button"
+            className="button button-outline button-compact"
+            onClick={() => { setBackupNotice(""); setBackupDialogOpen(true); }}
+            data-testid="button-open-backup"
+          >
+            <Settings size={18} aria-hidden="true" />
+            <span>Backup</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="container page-main" id="main-content">
+        <div id="top" />
+
+        {error && (
+          <div className="alert-banner alert-warning" role="alert">
+            <CircleHelp size={20} aria-hidden="true" />
+            <span>{error} You can restore a backup using the Backup button above.</span>
+          </div>
+        )}
+
+        {celebration && (
+          <div className="alert-banner alert-celebration" role="status" aria-live="polite" data-testid="banner-celebration">
+            <Sparkles size={22} aria-hidden="true" />
+            <div className="celebration-copy">
+              <strong>{celebration.title}</strong>
+              <p>{celebration.body}</p>
             </div>
-            <p className="goal-math-note"><CircleHelp size={15} /> Your page plan is separate from Ayah-based Quran progress. Juz boundaries are not assumed to match daily page targets.</p>
-            {goalNotice && <p className="form-notice" role="status" data-testid="status-goal-save">{goalNotice}</p>}
-            <button className="button button-primary" type="submit" data-testid="button-save-goal">Save reading goal <Check size={16} /></button>
-          </form>
+            <button
+              type="button"
+              className="dismiss-button"
+              onClick={() => setCelebration(null)}
+              aria-label="Dismiss message"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* 1. DASHBOARD OVERVIEW & DAILY MOTIVATION */}
+        <section className="hero-section" aria-label="Quran progress overview">
+          <div className="welcome-header">
+            <div>
+              <p className="eyebrow">{formattedToday}{planDay ? ` · Ramadan Day ${planDay} of 30` : ""}</p>
+              <h1>{getGreeting()}, welcome back</h1>
+              <p className="daily-quote" data-testid="text-daily-motivation">
+                {DAILY_ENCOURAGEMENTS[dayMessageIndex]}
+              </p>
+            </div>
+            <a href="#log-section" className="button button-primary hero-cta" data-testid="button-jump-to-log">
+              <BookOpen size={19} aria-hidden="true" />
+              <span>Log today’s reading</span>
+            </a>
+          </div>
+
+          <div className="overview-grid">
+            <article className="card progress-hero-card">
+              <div className="hero-card-left">
+                <p className="hero-kicker">OVERALL QURAN COMPLETION</p>
+                <h2>Every Ayah brings you closer.</h2>
+                <div className="hero-metrics">
+                  <div className="hero-metric">
+                    <strong data-testid="text-ayahs-read">{progress.completedAyahs.toLocaleString()}</strong>
+                    <span>of {TOTAL_AYAHS.toLocaleString()} Ayahs</span>
+                  </div>
+                  <div className="hero-metric">
+                    <strong data-testid="text-surahs-completed">{progress.completedSurahs} / 114</strong>
+                    <span>Surahs completed</span>
+                  </div>
+                  <div className="hero-metric">
+                    <strong data-testid="text-pages-reached">{progress.pagesCompleted} / 604</strong>
+                    <span>Mushaf pages</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="hero-ring-wrap"
+                role="progressbar"
+                aria-label="Overall Quran completion percentage"
+                aria-valuenow={Math.round(progress.percentage)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="circle-progress" style={{ "--progress": `${progress.percentage}%` } as CSSProperties}>
+                  <div className="circle-inner">
+                    <strong data-testid="text-overall-percentage">{progress.percentage.toFixed(1)}%</strong>
+                    <span>complete</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <div className="stats-stack">
+              <article className="card mini-stat-card">
+                <div className="mini-stat-top">
+                  <span className="icon-badge icon-gold"><Sparkles size={20} aria-hidden="true" /></span>
+                  <span>Reading streak</span>
+                </div>
+                <div className="mini-stat-value" data-testid="text-current-streak">
+                  <strong>{streak.current}</strong> <span>{streak.current === 1 ? "day" : "days"}</span>
+                </div>
+                <p className="mini-stat-sub">Longest streak: {streak.longest} {streak.longest === 1 ? "day" : "days"}</p>
+              </article>
+
+              <article className="card mini-stat-card mini-stat-gems">
+                <div className="mini-stat-top">
+                  <span className="icon-badge icon-green"><Gem size={20} aria-hidden="true" /></span>
+                  <span>Gems collected</span>
+                </div>
+                <div className="mini-stat-value" data-testid="text-gems-count">
+                  <strong>{gems}</strong> <span>{gems === 1 ? "gem" : "gems"}</span>
+                </div>
+                <p className="mini-stat-sub">
+                  {milestones.filter((m) => m.earned).length} of {milestones.length} milestones reached
+                </p>
+              </article>
+            </div>
+          </div>
+
+          {/* Where you left off across all formats */}
+          <div className="resume-strip card" aria-label="Where you left off">
+            <div className="resume-cell">
+              <span className="resume-label"><BookOpen size={17} aria-hidden="true" /> Last Surah & Ayah</span>
+              {lastEntry ? (
+                <strong data-testid="text-last-surah">
+                  {getSurah(lastEntry.surahId).name}, Ayah {lastEntry.ayah}
+                </strong>
+              ) : (
+                <span className="resume-empty">Not logged yet</span>
+              )}
+            </div>
+
+            <div className="resume-cell">
+              <span className="resume-label"><MoonStar size={17} aria-hidden="true" /> Mushaf Page</span>
+              {lastEntry?.page ? (
+                <strong data-testid="text-last-page">Page {lastEntry.page} of 604</strong>
+              ) : (
+                <span className="resume-empty">No page saved</span>
+              )}
+            </div>
+
+            <div className="resume-cell">
+              <span className="resume-label"><Youtube size={17} aria-hidden="true" /> YouTube Timestamp</span>
+              {latestYoutubeEntry?.youtubeUrl ? (
+                <a
+                  href={buildYouTubeTimestampUrl(latestYoutubeEntry.youtubeUrl, latestYoutubeEntry.youtubeSeconds) ?? latestYoutubeEntry.youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="resume-link"
+                  data-testid="link-last-youtube"
+                >
+                  <span>
+                    {latestYoutubeEntry.youtubeSeconds != null
+                      ? formatSecondsToTimestamp(latestYoutubeEntry.youtubeSeconds)
+                      : "Open video"}
+                  </span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
+              ) : (
+                <span className="resume-empty">None saved</span>
+              )}
+            </div>
+
+            <div className="resume-cell">
+              <span className="resume-label"><AudioLines size={17} aria-hidden="true" /> MP3 Audio</span>
+              {latestAudioEntry ? (
+                <strong data-testid="text-last-mp3">
+                  {latestAudioEntry.mp3Minutes ? `${latestAudioEntry.mp3Minutes} min` : "Saved"}
+                  {latestAudioEntry.mp3Source ? ` · ${latestAudioEntry.mp3Source}` : ""}
+                </strong>
+              ) : (
+                <span className="resume-empty">0 min logged</span>
+              )}
+            </div>
+          </div>
         </section>
-        <section className="settings-card card">
-          <div className="settings-section-heading"><span className="settings-icon backup-icon"><ArrowDownToLine size={19} /></span><div><h2>Back up your data</h2><p>Download a private copy to keep or move to another browser.</p></div></div>
-          <div className="backup-explainer"><ShieldCheck size={18} /><p>Your entries and bookmarks are saved in this browser only. MyWirdy does not upload your personal notes or reading activity.</p></div>
-          <div className="settings-actions"><button className="button button-outline" onClick={exportBackup} data-testid="button-export-backup"><ArrowDownToLine size={16} /> Download backup</button><label className="button button-outline import-button"><ArrowRight size={16} /> Restore backup<input type="file" accept="application/json,.json" onChange={importFile} aria-label="Choose a MyWirdy backup file" data-testid="input-import-backup" /></label></div>
-          {backupNotice && <p className="form-notice" role="status" data-testid="status-backup">{backupNotice}</p>}
-          <p className="storage-caveat">Clearing browser data may erase your saved progress. Use an exported backup to restore it, or open MyWirdy in another browser and import the backup there.</p>
+
+        {/* 2. TODAY'S READING GOAL & DAILY READING LOG */}
+        <div className="workspace-grid">
+          {/* Today's 30-Day Ramadan Reading Goal */}
+          <section className="card section-card" id="goal-section" aria-labelledby="goal-heading">
+            <div className="section-header">
+              <div>
+                <p className="eyebrow">30-DAY RAMADAN PLAN · 1 JUZ ≈ 20 PAGES / DAY</p>
+                <h2 id="goal-heading">Today’s Reading Goal</h2>
+              </div>
+              {planDay && <span className="pill-badge">Day {planDay} of 30</span>}
+            </div>
+
+            <p className="section-lead">
+              Read <strong>4 pages after each prayer</strong> to complete 20 pages a day and finish the Quran in 30 days.
+            </p>
+
+            {planPhase === "upcoming" && data.goalStartDate && (
+              <p className="plan-phase-note">
+                Your 30-day plan starts on{" "}
+                <strong>
+                  {new Intl.DateTimeFormat("en", { month: "long", day: "numeric" }).format(
+                    new Date(`${data.goalStartDate}T12:00:00`),
+                  )}
+                </strong>. You can still check off today’s portions below.
+              </p>
+            )}
+
+            <div className="daily-progress-box">
+              <div className="daily-progress-labels">
+                <strong data-testid="text-today-pages">{donePages} / {todayTarget} pages read today</strong>
+                <span>{todayTarget > 0 ? Math.round((donePages / todayTarget) * 100) : 0}%</span>
+              </div>
+              <div
+                className="progress-bar-lg"
+                role="progressbar"
+                aria-label="Today's prayer reading goal"
+                aria-valuenow={donePages}
+                aria-valuemin={0}
+                aria-valuemax={todayTarget}
+              >
+                <span style={{ width: `${todayTarget ? Math.min(100, (donePages / todayTarget) * 100) : 0}%` }} />
+              </div>
+              {planPagesDone > 0 && (
+                <p className="plan-total-sub">
+                  30-day plan total: {planPagesDone} of {planPagesTotal} pages checked off
+                </p>
+              )}
+            </div>
+
+            <div className="prayer-list" role="group" aria-label="Five daily prayer reading portions">
+              {PORTION_NAMES.map((name, index) => {
+                const isChecked = Boolean(todayChecks[index]);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className={`prayer-button${isChecked ? " is-checked" : ""}`}
+                    onClick={() => togglePortion(index)}
+                    aria-pressed={isChecked}
+                    data-testid={`button-portion-${name.toLowerCase()}`}
+                  >
+                    <span className="prayer-checkbox" aria-hidden="true">
+                      {isChecked && <Check size={16} strokeWidth={3} />}
+                    </span>
+                    <span className="prayer-name">{name}</span>
+                    <span className="prayer-pages">{portionTargets[index]} pages</span>
+                    <span className="prayer-state">{isChecked ? "Completed" : "Mark done"}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="customize-toggle"
+              onClick={() => setShowGoalCustomize((open) => !open)}
+              aria-expanded={showGoalCustomize}
+              data-testid="button-toggle-goal-customize"
+            >
+              <Bell size={17} aria-hidden="true" />
+              <span>Customize 30-day plan & daily reminder</span>
+              {showGoalCustomize ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+
+            {showGoalCustomize && (
+              <form className="customize-panel" onSubmit={handleSaveGoal}>
+                <label className="field">
+                  <span>Ramadan Day 1 start date <em>Optional</em></span>
+                  <input
+                    type="date"
+                    value={goalStartInput}
+                    onChange={(event) => setGoalStartInput(event.target.value)}
+                    data-testid="input-goal-start-date"
+                  />
+                </label>
+
+                <div className="prayer-targets-grid">
+                  {PORTION_NAMES.map((name, index) => (
+                    <label className="field-inline" key={name}>
+                      <span>{name}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={99}
+                        value={targetInputs[index] ?? "4"}
+                        onChange={(event) =>
+                          setTargetInputs((current) =>
+                            current.map((val, i) => (i === index ? event.target.value : val)),
+                          )
+                        }
+                        aria-label={`${name} pages target`}
+                        data-testid={`input-goal-${name.toLowerCase()}`}
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="reminder-row">
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={reminderEnabled}
+                      onChange={(event) => setReminderEnabled(event.target.checked)}
+                      data-testid="checkbox-reminder-enabled"
+                    />
+                    <span>Enable daily reading reminder</span>
+                  </label>
+                  {reminderEnabled && (
+                    <input
+                      type="time"
+                      value={reminderTime}
+                      onChange={(event) => setReminderTime(event.target.value)}
+                      aria-label="Daily reminder time"
+                      className="time-input"
+                      data-testid="input-reminder-time"
+                    />
+                  )}
+                </div>
+
+                {goalNotice && <p className="status-text" role="status">{goalNotice}</p>}
+                <button type="submit" className="button button-primary" data-testid="button-save-goal">
+                  <Check size={18} aria-hidden="true" />
+                  <span>Save plan settings</span>
+                </button>
+              </form>
+            )}
+          </section>
+
+          {/* Daily Reading Log */}
+          <section className="card section-card" id="log-section" ref={logFormRef} aria-labelledby="log-heading">
+            <div className="section-header">
+              <div>
+                <p className="eyebrow">RECORD WHERE YOU LEFT OFF</p>
+                <h2 id="log-heading">Daily Reading Log</h2>
+              </div>
+              <span className="pill-badge">{sortedEntries.length} saved</span>
+            </div>
+
+            <form className="log-form" onSubmit={handleSaveReading}>
+              <div className="form-row-2">
+                <label className="field">
+                  <span>Surah <em>Required</em></span>
+                  <select
+                    value={surahId}
+                    onChange={(event) => {
+                      const nextId = Number(event.target.value);
+                      setSurahId(event.target.value);
+                      const existing = progress.surahs.find((s) => s.id === nextId);
+                      setAyah(String(existing && existing.completed > 0 ? existing.completed : 1));
+                    }}
+                    data-testid="select-reading-surah"
+                  >
+                    {SURAHS.map((surah) => (
+                      <option key={surah.id} value={surah.id}>
+                        {surah.id}. {surah.name} ({surah.verses} Ayahs)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>Last Ayah Read <em>1–{selectedSurah.verses}</em></span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={selectedSurah.verses}
+                    value={ayah}
+                    onChange={(event) => setAyah(event.target.value)}
+                    required
+                    data-testid="input-reading-ayah"
+                  />
+                </label>
+              </div>
+
+              <div className="form-row-2">
+                <label className="field">
+                  <span>Mushaf Page <em>Optional (1–604)</em></span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={604}
+                    value={page}
+                    onChange={(event) => setPage(event.target.value)}
+                    placeholder={`e.g. ${selectedSurah.pageStart}`}
+                    data-testid="input-reading-page"
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Date <em>Auto-filled</em></span>
+                  <input
+                    type="date"
+                    value={date}
+                    max={today}
+                    onChange={(event) => setDate(event.target.value)}
+                    required
+                    data-testid="input-reading-date"
+                  />
+                </label>
+              </div>
+
+              <fieldset className="optional-group">
+                <legend>Optional YouTube & MP3 Audio Tracking</legend>
+                <div className="form-row-2">
+                  <label className="field">
+                    <span>YouTube Video URL</span>
+                    <input
+                      type="url"
+                      value={youtubeUrl}
+                      onChange={(event) => setYoutubeUrl(event.target.value)}
+                      placeholder="https://youtube.com/watch?v=..."
+                      data-testid="input-youtube-url"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>YouTube Timestamp</span>
+                    <input
+                      type="text"
+                      value={youtubeTimestamp}
+                      onChange={(event) => setYoutubeTimestamp(event.target.value)}
+                      placeholder="MM:SS or HH:MM:SS"
+                      data-testid="input-youtube-timestamp"
+                    />
+                  </label>
+                </div>
+
+                <div className="form-row-2">
+                  <label className="field">
+                    <span>MP3 Minutes Listened</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1440}
+                      value={mp3Minutes}
+                      onChange={(event) => setMp3Minutes(event.target.value)}
+                      placeholder="e.g. 25"
+                      data-testid="input-mp3-minutes"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>Reciter or Audio Name</span>
+                    <input
+                      type="text"
+                      value={mp3Source}
+                      onChange={(event) => setMp3Source(event.target.value)}
+                      placeholder="e.g. Mishary Alafasy"
+                      data-testid="input-mp3-source"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <label className="field">
+                <span>Personal Note <em>Optional</em></span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="A quick reflection or reminder for tomorrow..."
+                  data-testid="input-reading-notes"
+                />
+              </label>
+
+              {formError && (
+                <p className="error-text" role="alert" data-testid="error-reading-form">
+                  {formError}
+                </p>
+              )}
+
+              <button type="submit" className="button button-primary button-lg" data-testid="button-save-reading">
+                <Check size={20} aria-hidden="true" />
+                <span>Save Progress</span>
+              </button>
+            </form>
+
+            {/* Recent Log History */}
+            <div className="recent-log-block">
+              <div className="recent-log-header">
+                <h3>Recent Reading Log</h3>
+                {sortedEntries.length > 5 && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setShowAllHistory((open) => !open)}
+                  >
+                    {showAllHistory ? "Show fewer" : `Show all (${sortedEntries.length})`}
+                  </button>
+                )}
+              </div>
+
+              {visibleHistory.length === 0 ? (
+                <p className="empty-box">
+                  Your saved reading sessions will appear here, organized automatically by date.
+                </p>
+              ) : (
+                <ul className="log-history-list">
+                  {visibleHistory.map((entry) => {
+                    const surah = getSurah(entry.surahId);
+                    const ytLink = entry.youtubeUrl
+                      ? buildYouTubeTimestampUrl(entry.youtubeUrl, entry.youtubeSeconds)
+                      : null;
+                    return (
+                      <li key={entry.id} className="log-history-item" data-testid={`history-entry-${entry.id}`}>
+                        <div className="log-item-main">
+                          <div className="log-item-top">
+                            <span className="log-date">
+                              {new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
+                                new Date(`${entry.date}T12:00:00`),
+                              )}
+                            </span>
+                            <strong>{surah.name} · Ayah {entry.ayah}</strong>
+                            {entry.page && <span className="log-chip">Page {entry.page}</span>}
+                          </div>
+                          <div className="log-item-extras">
+                            {ytLink && (
+                              <a href={ytLink} target="_blank" rel="noreferrer" className="log-link-chip">
+                                <Youtube size={15} aria-hidden="true" />
+                                <span>
+                                  YouTube {entry.youtubeSeconds != null ? `at ${formatSecondsToTimestamp(entry.youtubeSeconds)}` : "video"}
+                                </span>
+                                <ArrowUpRight size={14} aria-hidden="true" />
+                              </a>
+                            )}
+                            {((entry.mp3Minutes ?? 0) > 0 || entry.mp3Source) && (
+                              <span className="log-chip log-chip-audio">
+                                <Clock3 size={14} aria-hidden="true" />
+                                {entry.mp3Minutes ? `${entry.mp3Minutes} min audio` : "Audio"}
+                                {entry.mp3Source ? ` · ${entry.mp3Source}` : ""}
+                              </span>
+                            )}
+                          </div>
+                          {entry.notes && <p className="log-item-note">{entry.notes}</p>}
+                        </div>
+                        <button
+                          type="button"
+                          className="icon-delete"
+                          onClick={() => handleDeleteEntry(entry.id)}
+                          aria-label={`Delete log entry for ${surah.name} Ayah ${entry.ayah}`}
+                          data-testid={`button-delete-entry-${entry.id}`}
+                        >
+                          <Trash2 size={18} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* 3. MILESTONES & GEMS */}
+        <section className="card section-card" id="milestones-section" aria-labelledby="milestones-heading">
+          <div className="section-header">
+            <div>
+              <p className="eyebrow">CELEBRATE YOUR CONSISTENCY</p>
+              <h2 id="milestones-heading">Milestones & Gems</h2>
+            </div>
+            <span className="pill-badge pill-gold">
+              <Gem size={16} aria-hidden="true" /> {gems} {gems === 1 ? "Gem" : "Gems"} earned
+            </span>
+          </div>
+
+          <div className="milestones-grid">
+            {milestones.map((milestone) => (
+              <article
+                key={milestone.id}
+                className={`milestone-card${milestone.earned ? " is-earned" : ""}`}
+                data-testid={`milestone-${milestone.id}`}
+              >
+                <div className="milestone-card-top">
+                  <span className="milestone-icon" aria-hidden="true">
+                    {milestone.earned ? <CheckCircle2 size={20} /> : <Gem size={20} />}
+                  </span>
+                  <span className="milestone-gem-badge">
+                    {milestone.gems} {milestone.gems === 1 ? "Gem" : "Gems"}
+                  </span>
+                </div>
+                <h3>{milestone.label}</h3>
+                <p>{milestone.description}</p>
+                <span className="milestone-status">
+                  {milestone.earned ? "Unlocked" : "Upcoming"}
+                </span>
+              </article>
+            ))}
+          </div>
+
+          <p className="gentle-footer-note">
+            <Heart size={18} aria-hidden="true" />
+            <span>Gems are symbolic milestones for your personal journey. Missing a day never erases your saved Quran progress.</span>
+          </p>
         </section>
-      </div>
-      <section className="danger-zone card">
-        <div><h2>Clear this browser’s data</h2><p>Remove all saved MyWirdy progress, history, bookmarks and goal settings from this browser.</p></div>
-        <button className="button button-danger-outline" onClick={clearAll} data-testid="button-clear-data"><Trash2 size={16} /> Clear saved data</button>
-      </section>
-      <div className="data-source-note"><span className="source-mark">Q</span><p><strong>Quran data source</strong><br />Surah names, Arabic names, Ayah counts, Madinah Mushaf page ranges and Juz boundaries are bundled from Quran.com’s API datasets for offline use. <a href="https://quran.com" target="_blank" rel="noreferrer">Quran.com</a></p></div>
-    </>
+
+        {/* 4. SURAH REFERENCE TABLE (ALL 114 SURAHS) */}
+        <section className="card section-card" id="surahs-section" aria-labelledby="surahs-heading">
+          <div className="section-header">
+            <div>
+              <p className="eyebrow">SURAH REFERENCE TABLE · ALL 114 SURAHS</p>
+              <h2 id="surahs-heading">Surah Progress</h2>
+            </div>
+            <span className="pill-badge">
+              {progress.completedSurahs} / 114 completed
+            </span>
+          </div>
+
+          <div className="surah-toolbar">
+            <label className="search-box">
+              <Search size={19} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by Surah name, number, or Arabic..."
+                aria-label="Search all 114 Surahs"
+                data-testid="input-search-surah"
+              />
+            </label>
+
+            <div className="filter-group" role="group" aria-label="Filter Surahs by status">
+              {["All", "In progress", "Completed", "Not started"].map((option) => {
+                const count = option === "All"
+                  ? 114
+                  : progress.surahs.filter((s) => s.status === option).length;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`filter-button${filter === option ? " is-active" : ""}`}
+                    onClick={() => setFilter(option)}
+                    aria-pressed={filter === option}
+                    data-testid={`filter-${option.toLowerCase().replaceAll(" ", "-")}`}
+                  >
+                    {option} <span>({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="surah-table-wrap">
+            {visibleSurahs.length === 0 ? (
+              <p className="empty-box">No Surahs match your search. Try another name or filter.</p>
+            ) : (
+              <div className="surah-rows" role="list" aria-label="114 Surahs progress list">
+                {visibleSurahs.map((surah) => (
+                  <button
+                    key={surah.id}
+                    type="button"
+                    role="listitem"
+                    className="surah-row-card"
+                    onClick={() => setSelectedSurahModal(surah)}
+                    data-testid={`button-surah-row-${surah.id}`}
+                  >
+                    <span className="surah-num">{surah.id}</span>
+                    <span className="surah-titles">
+                      <strong>{surah.name}</strong>
+                      <small>{surah.completed} / {surah.verses} Ayahs · Pages {surah.pageStart}–{surah.pageEnd}</small>
+                    </span>
+                    <span className="surah-arabic" lang="ar" dir="rtl">{surah.arabic}</span>
+                    <span
+                      className="surah-bar-col"
+                      role="progressbar"
+                      aria-label={`${surah.name} completion`}
+                      aria-valuenow={surah.completed}
+                      aria-valuemin={0}
+                      aria-valuemax={surah.verses}
+                    >
+                      <span className="surah-track"><i style={{ width: `${surah.percentage}%` }} /></span>
+                      <span className="surah-pct">{Math.round(surah.percentage)}%</span>
+                    </span>
+                    <span className={`status-pill status-${surah.status.toLowerCase().replaceAll(" ", "-")}`}>
+                      {surah.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <footer className="site-footer">
+          <div className="footer-privacy">
+            <LockKeyhole size={18} aria-hidden="true" />
+            <span>
+              <strong>Private & local-first:</strong> Your progress stays in this browser only.{" "}
+              <button
+                type="button"
+                className="inline-link-btn"
+                onClick={() => { setBackupNotice(""); setBackupDialogOpen(true); }}
+              >
+                Export or restore a backup
+              </button>
+            </span>
+          </div>
+          <p className="footer-source">
+            Surah metadata, Ayah counts, Madinah Mushaf pages, and Juz boundaries from{" "}
+            <a href="https://quran.com" target="_blank" rel="noreferrer">Quran.com</a>.
+          </p>
+        </footer>
+      </main>
+
+      {/* Quick Surah Update Dialog */}
+      <Dialog open={Boolean(selectedSurahModal)} onOpenChange={(open) => { if (!open) setSelectedSurahModal(null); }}>
+        {selectedSurahModal && (
+          <SurahQuickDialog
+            surah={selectedSurahModal}
+            onSave={(ayahValue, pageValue) => handleQuickUpdateSurah(selectedSurahModal, ayahValue, pageValue)}
+            onUseInForm={() => handlePrefillFromSurah(selectedSurahModal)}
+          />
+        )}
+      </Dialog>
+
+      {/* Backup & Data Dialog */}
+      <Dialog open={backupDialogOpen} onOpenChange={setBackupDialogOpen}>
+        <DialogContent className="modal-card" data-testid="dialog-backup">
+          <DialogTitle className="modal-title">Backup & Local Data</DialogTitle>
+          <DialogDescription className="modal-desc">
+            Your reading progress is stored privately in this browser. Download a JSON backup anytime to keep a copy or move to another device.
+          </DialogDescription>
+
+          <div className="backup-info-box">
+            <ShieldCheck size={20} aria-hidden="true" />
+            <span>No account required. Your personal notes and reading activity are never uploaded.</span>
+          </div>
+
+          <div className="modal-actions-stack">
+            <button type="button" className="button button-primary" onClick={exportBackup} data-testid="button-export-backup">
+              <Download size={18} aria-hidden="true" />
+              <span>Download Backup (.json)</span>
+            </button>
+
+            <label className="button button-outline file-upload-btn">
+              <Upload size={18} aria-hidden="true" />
+              <span>Restore from Backup</span>
+              <input
+                type="file"
+                accept="application/json,.json"
+                onChange={importFile}
+                aria-label="Choose a MyWirdy backup JSON file"
+                data-testid="input-import-backup"
+              />
+            </label>
+          </div>
+
+          {backupNotice && (
+            <p className="status-text" role="status" data-testid="status-backup">{backupNotice}</p>
+          )}
+
+          <div className="modal-danger">
+            <div>
+              <strong>Clear browser data</strong>
+              <p>Removes all saved reading entries and goal progress from this browser.</p>
+            </div>
+            <button
+              type="button"
+              className="button button-danger"
+              onClick={clearAllData}
+              data-testid="button-clear-data"
+            >
+              <Trash2 size={17} aria-hidden="true" />
+              <span>Clear all</span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
-function NotFound() {
-  return <section className="not-found card"><span className="not-found-icon"><Search size={22} /></span><p className="eyebrow">PAGE NOT FOUND</p><h1>Let’s find your way back.</h1><p>This page isn’t part of your MyWirdy journey.</p><Link href="/" className="button button-primary" data-testid="link-return-home"><ArrowLeft size={16} /> Back to home</Link></section>;
+function SurahQuickDialog({
+  surah,
+  onSave,
+  onUseInForm,
+}: {
+  surah: SurahProgress;
+  onSave: (ayah: number, page: number | null) => void;
+  onUseInForm: () => void;
+}) {
+  const [ayah, setAyah] = useState(String(Math.max(1, surah.completed)));
+  const [page, setPage] = useState(String(surah.pageStart));
+
+  return (
+    <DialogContent className="modal-card" data-testid="dialog-surah-details">
+      <p className="eyebrow">SURAH {surah.id} OF 114</p>
+      <div className="modal-surah-head">
+        <DialogTitle className="modal-title">{surah.name}</DialogTitle>
+        <span className="modal-arabic" lang="ar" dir="rtl">{surah.arabic}</span>
+      </div>
+      <DialogDescription className="modal-desc">
+        {surah.translation} · {surah.verses} Ayahs · Madinah Mushaf pages {surah.pageStart}–{surah.pageEnd}
+      </DialogDescription>
+
+      <div className="modal-progress-row">
+        <div className="progress-bar-lg">
+          <span style={{ width: `${surah.percentage}%` }} />
+        </div>
+        <strong>{Math.round(surah.percentage)}%</strong>
+      </div>
+      <p className="modal-sub-copy">{surah.completed} Ayahs read · {surah.remaining} remaining</p>
+
+      <form
+        className="log-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const ayahNum = Number(ayah);
+          const pageNum = page.trim() ? Number(page) : null;
+          if (
+            Number.isInteger(ayahNum)
+            && ayahNum >= 1
+            && ayahNum <= surah.verses
+            && (pageNum === null || (Number.isInteger(pageNum) && pageNum >= 1 && pageNum <= 604))
+          ) {
+            onSave(ayahNum, pageNum);
+          }
+        }}
+      >
+        <div className="form-row-2">
+          <label className="field">
+            <span>Last Ayah Read</span>
+            <input
+              type="number"
+              min={1}
+              max={surah.verses}
+              value={ayah}
+              onChange={(event) => setAyah(event.target.value)}
+              required
+              data-testid="input-dialog-ayah"
+            />
+          </label>
+          <label className="field">
+            <span>Mushaf Page <em>Optional</em></span>
+            <input
+              type="number"
+              min={1}
+              max={604}
+              value={page}
+              onChange={(event) => setPage(event.target.value)}
+              data-testid="input-dialog-page"
+            />
+          </label>
+        </div>
+
+        <div className="modal-actions-row">
+          <button type="submit" className="button button-primary" data-testid="button-save-surah-progress">
+            <Check size={18} aria-hidden="true" />
+            <span>Save progress</span>
+          </button>
+          <button type="button" className="button button-outline" onClick={onUseInForm} data-testid="button-use-in-log">
+            <ArrowDownToLine size={17} aria-hidden="true" />
+            <span>Add with YouTube / MP3</span>
+          </button>
+        </div>
+      </form>
+    </DialogContent>
+  );
 }
 
 export default App;
