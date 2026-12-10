@@ -602,9 +602,32 @@ textarea:focus-visible {
   color: var(--espresso);
 }
 
+.juz-check-btn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--taupe);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.juz-check-btn:hover {
+  border-color: var(--orange);
+}
+
+.juz-check-btn.is-done {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
 .target-range {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   color: var(--taupe-dark);
 }
 

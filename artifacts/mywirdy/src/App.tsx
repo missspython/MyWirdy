@@ -47,6 +47,7 @@ import {
   localDateString,
   newId,
   parseTimestampToSeconds,
+  toggleJuzCompletion,
   PORTION_NAMES,
   SURAHS,
   TOTAL_AYAHS,
@@ -354,6 +355,19 @@ function App() {
         ? `Saved ${surah.name} ${ayahVal} (Page ${resolvedPage}) — you unlocked a new Gem milestone.`
         : `Saved ${surah.name} ${ayahVal} · Page ${resolvedPage}.`,
     );
+  };
+
+  const toggleJuz = (juz: (typeof juzSchedule)[number]) => {
+    const result = toggleJuzCompletion(data, juz, today);
+    update(() => result.nextData);
+    if (!result.completed) {
+      setToastMessage(`Juz ${juz.number} unticked · Position now Page ${result.resultingPage}.`);
+    } else if (result.moved) {
+      const endSurah = getSurah(juz.endSurahId);
+      setToastMessage(`Juz ${juz.number} complete · Now at ${endSurah.name} ${juz.endAyah} (Page ${result.resultingPage}).`);
+    } else {
+      setToastMessage(`Juz ${juz.number} ticked · You were already past it (Page ${result.resultingPage}).`);
+    }
   };
 
   const handleLogSuggestedJuz = () => {
@@ -734,7 +748,7 @@ function App() {
 
             <div className="target-body">
               <h2 className="target-serif" data-testid="text-suggested-target">
-                Juz {suggestedJuz.number} · {suggestedJuz.title}
+                Juz {suggestedJuz.number}
               </h2>
               <p className="target-range">{suggestedJuz.rangeLabel}</p>
             </div>
@@ -1289,7 +1303,9 @@ function App() {
           <div className="plan-scroll">
             {juzSchedule.map((juz) => {
               const isCurrent = juz.number === activeDayNumber;
-              const isComplete = juz.number <= progress.completedJuzs;
+              const isTicked = (data.juzCompleted ?? []).includes(juz.number);
+              const isComplete = isTicked
+                || currentPage >= getMushafPage(juz.endSurahId, juz.endAyah);
               return (
                 <div key={juz.number} className={`plan-row${isCurrent ? " is-current" : ""}`}>
                   <span className={`day-orange-pill${isCurrent ? "" : " day-muted-pill"}`}>
@@ -1302,6 +1318,16 @@ function App() {
                   <span className={`plan-status${isComplete ? " is-done" : ""}`}>
                     {isComplete ? "Completed" : isCurrent ? "Today" : `${juz.verseCount} Ayahs`}
                   </span>
+                  <button
+                    type="button"
+                    className={`juz-check-btn${isTicked ? " is-done" : ""}`}
+                    onClick={() => toggleJuz(juz)}
+                    aria-pressed={isTicked}
+                    aria-label={isTicked ? `Untick Juz ${juz.number}` : `Mark Juz ${juz.number} complete`}
+                    data-testid={`button-juz-check-${juz.number}`}
+                  >
+                    {isTicked && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
+                  </button>
                 </div>
               );
             })}

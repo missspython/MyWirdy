@@ -174,6 +174,7 @@ export type ReadingEntry = {
   date: string;
   notes: string;
   salatKey?: string;
+  juzNumber?: number;
   pagesLogged?: number;
   youtubeUrl?: string;
   youtubeSeconds?: number | null;
@@ -200,6 +201,7 @@ export type WirdyData = {
   portionTargets: number[];
   portionChecks: Record<string, boolean[]>;
   portionPages?: Record<string, number[]>;
+  juzCompleted?: number[];
   reminderEnabled?: boolean;
   reminderTime?: string;
 };
@@ -535,6 +537,65 @@ export function applySalatReadingChange(
   };
 }
 
+/**
+ * Tick or untick a Juz. Ticking moves the shared position to the Juz's final Ayah/page
+ * only when that is further than the current position, so ticking an earlier Juz never
+ * pushes the 604-page tally backwards. Unticking removes that Juz's position entry.
+ */
+export function toggleJuzCompletion(
+  current: WirdyData,
+  juz: { number: number; endSurahId: number; endAyah: number },
+  date: string,
+): { nextData: WirdyData; completed: boolean; resultingPage: number; moved: boolean } {
+  const done = current.juzCompleted ?? [];
+  const isDone = done.includes(juz.number);
+
+  if (isDone) {
+    const nextEntries = current.readingEntries.filter((e) => e.juzNumber !== juz.number);
+    const latest = getLatestReadingEntry(nextEntries);
+    return {
+      nextData: {
+        ...current,
+        readingEntries: nextEntries,
+        juzCompleted: done.filter((n) => n !== juz.number),
+      },
+      completed: false,
+      resultingPage: latest ? getEntryPage(latest) : 0,
+      moved: nextEntries.length !== current.readingEntries.length,
+    };
+  }
+
+  const endPage = getMushafPage(juz.endSurahId, juz.endAyah);
+  const latest = getLatestReadingEntry(current.readingEntries);
+  const currentPage = latest ? getEntryPage(latest) : 0;
+  const moved = endPage > currentPage;
+  const nextEntries = moved
+    ? [
+        {
+          id: newId(),
+          surahId: juz.endSurahId,
+          ayah: juz.endAyah,
+          page: endPage,
+          date,
+          juzNumber: juz.number,
+          notes: `Completed Juz ${juz.number}`,
+        } satisfies ReadingEntry,
+        ...current.readingEntries,
+      ]
+    : current.readingEntries;
+
+  return {
+    nextData: {
+      ...current,
+      readingEntries: nextEntries,
+      juzCompleted: [...done, juz.number].sort((a, b) => a - b),
+    },
+    completed: true,
+    resultingPage: moved ? endPage : currentPage,
+    moved,
+  };
+}
+
 export function getGoalPagesCompleted(data: WirdyData) {
   return Object.entries(data.portionChecks).reduce((total, [date, checks]) => {
     const day = getPlanDay(data.goalStartDate, new Date(`${date}T12:00:00`));
@@ -661,6 +722,7 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && isValidDateString(entry.date)
     && typeof entry.notes === "string"
     && (entry.salatKey === undefined || typeof entry.salatKey === "string")
+    && (entry.juzNumber === undefined || (Number.isInteger(entry.juzNumber) && entry.juzNumber >= 1 && entry.juzNumber <= 30))
     && (entry.pagesLogged === undefined || (Number.isInteger(entry.pagesLogged) && entry.pagesLogged >= 0 && entry.pagesLogged <= 604))
     && (entry.youtubeUrl === undefined || typeof entry.youtubeUrl === "string")
     && (entry.youtubeSeconds === undefined || entry.youtubeSeconds === null || (Number.isInteger(entry.youtubeSeconds) && entry.youtubeSeconds >= 0))
@@ -696,5 +758,10 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     )
   );
 
-  return validReadingEntries && validBookmarks && validChecks && validPortionPages;
+  const validJuzCompleted = candidate.juzCompleted === undefined || (
+    Array.isArray(candidate.juzCompleted)
+    && candidate.juzCompleted.every((n) => Number.isInteger(n) && n >= 1 && n <= 30)
+  );
+
+  return validReadingEntries && validBookmarks && validChecks && validPortionPages && validJuzCompleted;
 }
