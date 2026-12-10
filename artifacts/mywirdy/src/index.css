@@ -433,20 +433,28 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
+}
+
+.salat-sync-note {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--taupe);
+  white-space: nowrap;
 }
 
 .salat-columns {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .salat-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .salat-name {
@@ -458,10 +466,10 @@ textarea:focus-visible {
 
 .salat-plus-btn {
   display: inline-grid;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   place-items: center;
-  border-radius: 16px;
+  border-radius: 15px;
   border: 1px solid var(--border-warm);
   background: var(--bg-control);
   color: var(--taupe-dark);
@@ -481,18 +489,71 @@ textarea:focus-visible {
   color: var(--orange);
 }
 
-.salat-pgs-label {
-  font-size: 0.65rem;
+.salat-stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-warm);
+  background: var(--bg-control);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 1px;
+  max-width: 100%;
+}
+
+.salat-step-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--taupe-dark);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+  flex-shrink: 0;
+}
+
+.salat-step-btn:hover:not(:disabled) {
+  background: var(--orange-soft);
+  color: var(--orange-text);
+}
+
+.salat-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.salat-page-input {
+  width: 30px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 0.85rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--taupe);
-  margin-bottom: -6px;
+  color: var(--espresso);
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  -moz-appearance: textfield;
+}
+
+.salat-page-input::-webkit-outer-spin-button,
+.salat-page-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .salat-pgs-count {
-  font-size: 0.875rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: var(--espresso);
+  color: var(--taupe);
+  white-space: nowrap;
+}
+
+.salat-pgs-count.is-done {
+  color: var(--orange-text);
 }
 
 /* Suggested Reading Target Card */
@@ -878,6 +939,17 @@ textarea:focus-visible {
   color: #a13426;
 }
 
+.j-page-sync-preview {
+  margin: -4px 0 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-warm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--taupe-dark);
+}
+
 .j-status {
   margin: 10px 0 0;
   font-size: 0.875rem;
@@ -1192,7 +1264,8 @@ textarea:focus-visible {
   }
 
   .salat-columns {
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 8px;
   }
 
   .salat-plus-btn {

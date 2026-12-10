@@ -14,11 +14,21 @@ export type Surah = {
 
 export const SURAHS = surahData as Surah[];
 export const MUSHAF_PAGES = mushafPagesData as [number, number][];
+export const TOTAL_MUSHAF_PAGES = MUSHAF_PAGES.length;
 
 const SURAH_BY_ID = new Map<number, Surah>(SURAHS.map((s) => [s.id, s]));
 
 // Precompute the exact Ayah segments on each of the 604 Madinah Mushaf pages
-type PageSegment = { surahId: number; startAyah: number; endAyah: number };
+export type PageSegment = { surahId: number; startAyah: number; endAyah: number };
+export type MushafPageRange = {
+  page: number;
+  startSurahId: number;
+  startAyah: number;
+  endSurahId: number;
+  endAyah: number;
+  segments: PageSegment[];
+};
+
 const MUSHAF_PAGE_SEGMENTS: PageSegment[][] = MUSHAF_PAGES.map(([startS, startA], idx) => {
   let endS: number;
   let endA: number;
@@ -47,6 +57,24 @@ const MUSHAF_PAGE_SEGMENTS: PageSegment[][] = MUSHAF_PAGES.map(([startS, startA]
   }
   return segments;
 });
+
+/**
+ * Exact starting and ending Surah/Ayah references for a Madinah Mushaf page (1–604).
+ */
+export function getMushafPageRange(page: number): MushafPageRange {
+  const clamped = Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, Math.floor(page)));
+  const segments = MUSHAF_PAGE_SEGMENTS[clamped - 1];
+  const first = segments[0];
+  const last = segments[segments.length - 1];
+  return {
+    page: clamped,
+    startSurahId: first.surahId,
+    startAyah: first.startAyah,
+    endSurahId: last.surahId,
+    endAyah: last.endAyah,
+    segments,
+  };
+}
 
 /**
  * Exact Madinah Mushaf (Uthmani Hafs, 604 pages) page number for any Surah and Ayah.
@@ -145,6 +173,8 @@ export type ReadingEntry = {
   page: number | null;
   date: string;
   notes: string;
+  salatKey?: string;
+  pagesLogged?: number;
   youtubeUrl?: string;
   youtubeSeconds?: number | null;
   mp3Source?: string;
@@ -169,6 +199,7 @@ export type WirdyData = {
   goalStartDate: string | null;
   portionTargets: number[];
   portionChecks: Record<string, boolean[]>;
+  portionPages?: Record<string, number[]>;
   reminderEnabled?: boolean;
   reminderTime?: string;
 };
@@ -180,6 +211,7 @@ export const EMPTY_DATA: WirdyData = {
   goalStartDate: null,
   portionTargets: [...DEFAULT_PORTIONS],
   portionChecks: {},
+  portionPages: {},
   reminderEnabled: false,
   reminderTime: "06:00",
 };
@@ -336,12 +368,180 @@ export function getPortionTargets(
   return targets;
 }
 
+export function getEntryPage(entry: ReadingEntry): number {
+  return entry.page ?? getMushafPage(entry.surahId, entry.ayah);
+}
+
+export function getLatestReadingEntry(entries: ReadingEntry[]): ReadingEntry | undefined {
+  if (entries.length === 0) return undefined;
+  return [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+export function applySalatReadingChange(
+  current: WirdyData,
+  date: string,
+  portionIndex: number,
+  nextChecked: boolean,
+  requestedPages: number,
+  defaultTargets: number[],
+): { nextData: WirdyData; resultingPage: number; actualPages: number } {
+  const clampedRequested = Math.min(TOTAL_MUSHAF_PAGES, Math.max(0, Math.floor(requestedPages)));
+  const currentChecks = current.portionChecks[date] ?? [false, false, false, false, false];
+  const currentPagesArr = current.portionPages?.[date]
+    ? [...current.portionPages[date]]
+    : [...defaultTargets];
+  const wasChecked = Boolean(currentChecks[portionIndex]);
+  const salatKey = `${date}:${portionIndex}`;
+  const portionName = PORTION_NAMES[portionIndex] ?? "Salat";
+
+  const nextChecks = [...currentChecks];
+  const nextPagesArr = [...currentPagesArr];
+
+  const shiftSubsequentSalatEntries = (
+    entries: ReadingEntry[],
+    upToExclusive: number,
+    delta: number,
+  ): ReadingEntry[] => {
+    if (delta === 0) return entries;
+    const updated = [...entries];
+    // Entries are stored newest-first; walk backward from just before the edited entry toward index 0
+    for (let i = upToExclusive - 1; i >= 0; i -= 1) {
+      const entry = updated[i];
+      if (entry.date !== date || !entry.salatKey) {
+        // Stop shifting once we hit an explicit manual bookmark or another date
+        break;
+      }
+      const shiftedPage = Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, getEntryPage(entry) + delta));
+      const range = getMushafPageRange(shiftedPage);
+      updated[i] = {
+        ...entry,
+        surahId: range.endSurahId,
+        ayah: range.endAyah,
+        page: shiftedPage,
+      };
+    }
+    return updated;
+  };
+
+  // Case 1: Unticking (or lowering a ticked prayer to 0 pages)
+  if (!nextChecked || clampedRequested === 0) {
+    nextChecks[portionIndex] = false;
+    nextPagesArr[portionIndex] = clampedRequested === 0 && wasChecked ? 0 : currentPagesArr[portionIndex];
+
+    const entryIdx = current.readingEntries.findIndex((entry) => entry.salatKey === salatKey);
+    let nextEntries = current.readingEntries;
+    if (entryIdx !== -1) {
+      const removed = current.readingEntries[entryIdx];
+      const removedPages = removed.pagesLogged ?? currentPagesArr[portionIndex] ?? 0;
+      const shifted = shiftSubsequentSalatEntries(current.readingEntries, entryIdx, -removedPages);
+      nextEntries = shifted.filter((_, idx) => idx !== entryIdx);
+    }
+
+    const latestAfter = getLatestReadingEntry(nextEntries);
+    return {
+      nextData: {
+        ...current,
+        readingEntries: nextEntries,
+        portionChecks: { ...current.portionChecks, [date]: nextChecks },
+        portionPages: { ...(current.portionPages ?? {}), [date]: nextPagesArr },
+      },
+      resultingPage: latestAfter ? getEntryPage(latestAfter) : 0,
+      actualPages: 0,
+    };
+  }
+
+  // Case 2: Updating pages of an already-ticked prayer
+  if (wasChecked) {
+    const entryIdx = current.readingEntries.findIndex((entry) => entry.salatKey === salatKey);
+    if (entryIdx !== -1) {
+      const existing = current.readingEntries[entryIdx];
+      const prevLogged = existing.pagesLogged ?? currentPagesArr[portionIndex] ?? 0;
+      const existingPage = getEntryPage(existing);
+      const basePage = Math.max(0, existingPage - prevLogged);
+      const nextPage = Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, basePage + clampedRequested));
+      const actualPages = Math.max(1, nextPage - basePage);
+      const delta = nextPage - existingPage;
+      const range = getMushafPageRange(nextPage);
+
+      let nextEntries = shiftSubsequentSalatEntries(current.readingEntries, entryIdx, delta);
+      nextEntries[entryIdx] = {
+        ...existing,
+        surahId: range.endSurahId,
+        ayah: range.endAyah,
+        page: nextPage,
+        pagesLogged: actualPages,
+        notes: `${portionName} · ${actualPages} ${actualPages === 1 ? "page" : "pages"}`,
+      };
+      nextChecks[portionIndex] = true;
+      nextPagesArr[portionIndex] = actualPages;
+
+      const latestAfter = getLatestReadingEntry(nextEntries);
+      return {
+        nextData: {
+          ...current,
+          readingEntries: nextEntries,
+          portionChecks: { ...current.portionChecks, [date]: nextChecks },
+          portionPages: { ...(current.portionPages ?? {}), [date]: nextPagesArr },
+        },
+        resultingPage: latestAfter ? getEntryPage(latestAfter) : nextPage,
+        actualPages,
+      };
+    }
+  }
+
+  // Case 3: Newly ticking a prayer
+  const latest = getLatestReadingEntry(current.readingEntries);
+  const startPage = latest ? getEntryPage(latest) : 0;
+  const targetPage = Math.min(TOTAL_MUSHAF_PAGES, startPage + clampedRequested);
+  const actualPages = Math.max(0, targetPage - startPage);
+
+  if (targetPage < 1 || actualPages === 0) {
+    return {
+      nextData: current,
+      resultingPage: startPage,
+      actualPages: 0,
+    };
+  }
+
+  const range = getMushafPageRange(targetPage);
+  const newEntry: ReadingEntry = {
+    id: newId(),
+    surahId: range.endSurahId,
+    ayah: range.endAyah,
+    page: targetPage,
+    date,
+    salatKey,
+    pagesLogged: actualPages,
+    notes: `${portionName} · ${actualPages} ${actualPages === 1 ? "page" : "pages"}`,
+  };
+
+  nextChecks[portionIndex] = true;
+  nextPagesArr[portionIndex] = actualPages;
+
+  const nextEntries = [
+    newEntry,
+    ...current.readingEntries.filter((entry) => entry.salatKey !== salatKey),
+  ];
+
+  return {
+    nextData: {
+      ...current,
+      readingEntries: nextEntries,
+      portionChecks: { ...current.portionChecks, [date]: nextChecks },
+      portionPages: { ...(current.portionPages ?? {}), [date]: nextPagesArr },
+    },
+    resultingPage: targetPage,
+    actualPages,
+  };
+}
+
 export function getGoalPagesCompleted(data: WirdyData) {
   return Object.entries(data.portionChecks).reduce((total, [date, checks]) => {
     const day = getPlanDay(data.goalStartDate, new Date(`${date}T12:00:00`));
     const targets = getPortionTargets(data.portionTargets, day);
+    const customPages = data.portionPages?.[date];
     return total + checks.reduce((subtotal, isComplete, index) => (
-      subtotal + (isComplete ? targets[index] ?? 0 : 0)
+      subtotal + (isComplete ? (customPages?.[index] ?? targets[index] ?? 0) : 0)
     ), 0);
   }, 0);
 }
@@ -460,6 +660,8 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && (entry.page === null || (Number.isInteger(entry.page) && entry.page >= 1 && entry.page <= 604))
     && isValidDateString(entry.date)
     && typeof entry.notes === "string"
+    && (entry.salatKey === undefined || typeof entry.salatKey === "string")
+    && (entry.pagesLogged === undefined || (Number.isInteger(entry.pagesLogged) && entry.pagesLogged >= 0 && entry.pagesLogged <= 604))
     && (entry.youtubeUrl === undefined || typeof entry.youtubeUrl === "string")
     && (entry.youtubeSeconds === undefined || entry.youtubeSeconds === null || (Number.isInteger(entry.youtubeSeconds) && entry.youtubeSeconds >= 0))
     && (entry.mp3Source === undefined || typeof entry.mp3Source === "string")
@@ -484,6 +686,15 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && checks.length === PORTION_NAMES.length
     && checks.every((checked) => typeof checked === "boolean"),
   );
+  const validPortionPages = candidate.portionPages === undefined || (
+    Boolean(candidate.portionPages)
+    && typeof candidate.portionPages === "object"
+    && Object.values(candidate.portionPages).every((pages) =>
+      Array.isArray(pages)
+      && pages.length === PORTION_NAMES.length
+      && pages.every((count) => Number.isInteger(count) && count >= 0 && count <= 604),
+    )
+  );
 
-  return validReadingEntries && validBookmarks && validChecks;
+  return validReadingEntries && validBookmarks && validChecks && validPortionPages;
 }

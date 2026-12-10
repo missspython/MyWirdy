@@ -10,6 +10,7 @@ import {
   Download,
   Gem,
   Headphones,
+  Minus,
   Plus,
   Search,
   Settings,
@@ -27,12 +28,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  applySalatReadingChange,
   buildYouTubeTimestampUrl,
   calculateMilestones,
   EMPTY_DATA,
   formatSecondsToTimestamp,
+  getEntryPage,
   getJuzSchedule,
   getMushafPage,
+  getMushafPageRange,
   getOverallProgress,
   getPlanDay,
   getPortionTargets,
@@ -46,6 +50,7 @@ import {
   PORTION_NAMES,
   SURAHS,
   TOTAL_AYAHS,
+  TOTAL_MUSHAF_PAGES,
   type AudioBookmark,
   type ReadingEntry,
   type WirdyData,
@@ -169,13 +174,23 @@ function App() {
 
   const portionTargets = getPortionTargets(data.portionTargets, planDay);
   const todayChecks = data.portionChecks[today] ?? [false, false, false, false, false];
+  const todayPortionPages = data.portionPages?.[today] ?? portionTargets;
   const todayTarget = portionTargets.reduce((sum, pages) => sum + pages, 0);
-  const donePagesToday = todayChecks.reduce(
-    (sum, checked, index) => sum + (checked ? portionTargets[index] : 0),
+
+  const currentPage = lastEntry ? getEntryPage(lastEntry) : 0;
+  const remainingTotalPages = Math.max(0, TOTAL_MUSHAF_PAGES - currentPage);
+  const totalPagePercentage = (currentPage / TOTAL_MUSHAF_PAGES) * 100;
+
+  const salatPagesToday = todayChecks.reduce(
+    (sum, checked, index) => sum + (checked ? (todayPortionPages[index] ?? portionTargets[index] ?? 0) : 0),
     0,
   );
+  const lastEntryBeforeToday = sortedEntries.find((entry) => entry.date < today);
+  const pageBeforeToday = lastEntryBeforeToday ? getEntryPage(lastEntryBeforeToday) : 0;
+  const hasEntryToday = sortedEntries.some((entry) => entry.date === today);
+  const netPagesAdvancedToday = hasEntryToday ? Math.max(0, currentPage - pageBeforeToday) : 0;
+  const donePagesToday = Math.max(salatPagesToday, netPagesAdvancedToday);
   const pagesLeftToday = Math.max(0, todayTarget - donePagesToday);
-  const remainingTotalPages = Math.max(0, 604 - progress.pagesCompleted);
 
   // UI State
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
@@ -213,33 +228,92 @@ function App() {
 
   const openLogModal = (surah?: SurahProgress) => {
     setLogError("");
+    let initialSurahId = 1;
+    let initialAyah = 1;
     if (surah) {
-      setLogSurahId(String(surah.id));
-      setLogAyah(String(Math.min(surah.verses, Math.max(1, surah.completed || 1))));
+      initialSurahId = surah.id;
+      initialAyah = Math.min(surah.verses, Math.max(1, surah.completed || 1));
     } else if (lastEntry) {
-      setLogSurahId(String(lastEntry.surahId));
-      setLogAyah(String(lastEntry.ayah));
-    } else {
-      setLogSurahId("1");
-      setLogAyah("1");
+      initialSurahId = lastEntry.surahId;
+      initialAyah = lastEntry.ayah;
     }
-    setLogPage("");
+    setLogSurahId(String(initialSurahId));
+    setLogAyah(String(initialAyah));
+    setLogPage(String(getMushafPage(initialSurahId, initialAyah)));
     setLogDate(today);
     setLogNotes("");
     setActiveModal("log");
   };
 
-  const toggleSalatPortion = (index: number) => {
-    const nextChecked = !todayChecks[index];
-    update((current) => {
-      const currentChecks = current.portionChecks[today] ?? [false, false, false, false, false];
-      const nextChecks = [...currentChecks];
-      nextChecks[index] = !nextChecks[index];
-      return { ...current, portionChecks: { ...current.portionChecks, [today]: nextChecks } };
-    });
-    if (nextChecked) {
-      setToastMessage(`${PORTION_NAMES[index]} logged (${portionTargets[index]} pages).`);
+  const setSalatPages = (index: number, rawPages: number) => {
+    const nextPages = Math.min(TOTAL_MUSHAF_PAGES, Math.max(0, Math.floor(rawPages)));
+    const isCurrentlyDone = Boolean(todayChecks[index]);
+    if (isCurrentlyDone) {
+      const result = applySalatReadingChange(
+        data,
+        today,
+        index,
+        nextPages > 0,
+        nextPages,
+        portionTargets,
+      );
+      update(() => result.nextData);
+      if (nextPages === 0) {
+        setToastMessage(
+          `Removed ${PORTION_NAMES[index]} log · Position updated to Page ${result.resultingPage}.`,
+        );
+      } else {
+        const range = getMushafPageRange(result.resultingPage);
+        const endSurah = getSurah(range.endSurahId);
+        setToastMessage(
+          `${PORTION_NAMES[index]} updated (${result.actualPages} ${result.actualPages === 1 ? "page" : "pages"}) · Now at ${endSurah.name} ${range.endAyah} (Page ${result.resultingPage}).`,
+        );
+      }
+      return;
     }
+
+    update((current) => {
+      const existingPages = current.portionPages?.[today]
+        ? [...current.portionPages[today]]
+        : [...portionTargets];
+      existingPages[index] = nextPages;
+      return {
+        ...current,
+        portionPages: { ...(current.portionPages ?? {}), [today]: existingPages },
+      };
+    });
+  };
+
+  const toggleSalatPortion = (index: number) => {
+    const isCurrentlyDone = Boolean(todayChecks[index]);
+    const pagesCount = todayPortionPages[index] ?? portionTargets[index] ?? 0;
+
+    if (!isCurrentlyDone) {
+      if (pagesCount <= 0) {
+        setToastMessage(`Enter at least 1 page for ${PORTION_NAMES[index]} before logging.`);
+        return;
+      }
+      if (currentPage >= TOTAL_MUSHAF_PAGES) {
+        setToastMessage("All 604 pages are already completed.");
+        return;
+      }
+      const result = applySalatReadingChange(data, today, index, true, pagesCount, portionTargets);
+      update(() => result.nextData);
+      const range = getMushafPageRange(result.resultingPage);
+      const endSurah = getSurah(range.endSurahId);
+      setToastMessage(
+        `${PORTION_NAMES[index]} logged (+${result.actualPages} ${result.actualPages === 1 ? "page" : "pages"}) · Now at ${endSurah.name} ${range.endAyah} (Page ${result.resultingPage}).`,
+      );
+      return;
+    }
+
+    const result = applySalatReadingChange(data, today, index, false, pagesCount, portionTargets);
+    update(() => result.nextData);
+    setToastMessage(
+      result.resultingPage > 0
+        ? `Removed ${PORTION_NAMES[index]} log · Position updated to Page ${result.resultingPage}.`
+        : `Removed ${PORTION_NAMES[index]} log · Position reset to Page 0.`,
+    );
   };
 
   const handleSaveReading = (event: React.FormEvent<HTMLFormElement>) => {
@@ -253,7 +327,7 @@ function App() {
       setLogError(`Choose an Ayah between 1 and ${surah.verses} for ${surah.name}.`);
       return;
     }
-    if (pageVal !== null && (!Number.isInteger(pageVal) || pageVal < 1 || pageVal > 604)) {
+    if (pageVal !== null && (!Number.isInteger(pageVal) || pageVal < 1 || pageVal > TOTAL_MUSHAF_PAGES)) {
       setLogError("Madinah Mushaf page must be between 1 and 604.");
       return;
     }
@@ -284,17 +358,18 @@ function App() {
 
   const handleLogSuggestedJuz = () => {
     const endSurah = getSurah(suggestedJuz.endSurahId);
+    const endPage = getMushafPage(suggestedJuz.endSurahId, suggestedJuz.endAyah);
     const entry: ReadingEntry = {
       id: newId(),
       surahId: suggestedJuz.endSurahId,
       ayah: suggestedJuz.endAyah,
-      page: endSurah.pageEnd,
+      page: endPage,
       date: today,
       notes: `Completed Juz ${suggestedJuz.number}`,
     };
     update((current) => ({ ...current, readingEntries: [entry, ...current.readingEntries] }));
     setActiveModal(null);
-    setToastMessage(`Logged Juz ${suggestedJuz.number} (${endSurah.name} ${suggestedJuz.endAyah}).`);
+    setToastMessage(`Logged Juz ${suggestedJuz.number} (${endSurah.name} ${suggestedJuz.endAyah} · Page ${endPage}).`);
   };
 
   const handleSaveAudio = (event: React.FormEvent<HTMLFormElement>) => {
@@ -410,11 +485,11 @@ function App() {
   }, [progress.surahs, search]);
 
   const progressDisplayPercent =
-    progress.percentage === 0
+    totalPagePercentage === 0
       ? "0%"
-      : progress.percentage < 1
-        ? `${progress.percentage.toFixed(1)}%`
-        : `${Math.round(progress.percentage)}%`;
+      : totalPagePercentage < 1
+        ? `${totalPagePercentage.toFixed(1)}%`
+        : `${Math.round(totalPagePercentage)}%`;
 
   const selectedLogSurah = getSurah(Number(logSurahId));
   const parsedLogAyah = Number(logAyah);
@@ -422,6 +497,15 @@ function App() {
     Number.isInteger(parsedLogAyah) && parsedLogAyah >= 1 && parsedLogAyah <= selectedLogSurah.verses
       ? getMushafPage(selectedLogSurah.id, parsedLogAyah)
       : selectedLogSurah.pageStart;
+  const activeLogPage =
+    logPage.trim() && Number.isInteger(Number(logPage)) && Number(logPage) >= 1 && Number(logPage) <= TOTAL_MUSHAF_PAGES
+      ? Number(logPage)
+      : calculatedLogPage;
+  const activeLogPageRange = getMushafPageRange(activeLogPage);
+  const activeLogPageRangeLabel =
+    activeLogPageRange.startSurahId === activeLogPageRange.endSurahId
+      ? `${getSurah(activeLogPageRange.startSurahId).name} ${activeLogPageRange.startAyah}–${activeLogPageRange.endAyah}`
+      : `${getSurah(activeLogPageRange.startSurahId).name} ${activeLogPageRange.startAyah} – ${getSurah(activeLogPageRange.endSurahId).name} ${activeLogPageRange.endAyah}`;
   const selectedAudioSurah = getSurah(Number(audioSurahId));
 
   return (
@@ -492,14 +576,14 @@ function App() {
               className="thin-track"
               role="progressbar"
               aria-label="Total Quran progress"
-              aria-valuenow={Math.round(progress.percentage)}
+              aria-valuenow={Math.round(totalPagePercentage)}
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <span className="thin-fill" style={{ width: `${progress.percentage}%` }} />
+              <span className="thin-fill" style={{ width: `${totalPagePercentage}%` }} />
             </div>
             <p className="stat-foot" data-testid="text-page-of-604">
-              Page {progress.pagesCompleted} of 604
+              Page {currentPage} of {TOTAL_MUSHAF_PAGES}
             </p>
           </article>
 
@@ -518,7 +602,7 @@ function App() {
                   {getSurah(lastEntry.surahId).name} {lastEntry.ayah}
                 </h2>
                 <p className="stat-foot" data-testid="text-current-page">
-                  Page {lastEntry.page ?? getMushafPage(lastEntry.surahId, lastEntry.ayah)}
+                  Page {currentPage}
                 </p>
               </>
             ) : (
@@ -526,7 +610,7 @@ function App() {
                 <h2 className="location-serif location-empty" data-testid="text-current-location">
                   No position logged
                 </h2>
-                <p className="stat-foot">Page 0</p>
+                <p className="stat-foot" data-testid="text-current-page">Page 0</p>
               </>
             )}
           </article>
@@ -566,11 +650,16 @@ function App() {
         <section className="row-middle" aria-label="Daily reading schedule">
           {/* Left Card: Daily Salat Reading Log */}
           <article className="j-card salat-card">
-            <p className="card-label">DAILY SALAT READING LOG</p>
+            <div className="card-label-row">
+              <p className="card-label">DAILY SALAT READING LOG</p>
+              <span className="salat-sync-note">Updates 604-page tally</span>
+            </div>
             <div className="salat-columns" role="group" aria-label="Daily Salat reading pages">
               {PORTION_NAMES.map((name, index) => {
                 const isDone = Boolean(todayChecks[index]);
                 const targetPgs = portionTargets[index];
+                const pagesCount = todayPortionPages[index] ?? targetPgs;
+                const slug = name.toLowerCase();
                 return (
                   <div className="salat-col" key={name}>
                     <span className="salat-name">{name.toUpperCase()}</span>
@@ -579,14 +668,56 @@ function App() {
                       className={`salat-plus-btn${isDone ? " is-done" : ""}`}
                       onClick={() => toggleSalatPortion(index)}
                       aria-pressed={isDone}
-                      aria-label={`${name}: ${isDone ? `${targetPgs} pages logged` : `Log ${targetPgs} pages`}`}
-                      data-testid={`button-salat-${name.toLowerCase()}`}
+                      aria-label={`${name}: ${isDone ? `${pagesCount} pages logged, click to undo` : `Log ${pagesCount} pages`}`}
+                      data-testid={`button-salat-${slug}`}
                     >
                       {isDone ? <Check size={18} strokeWidth={2.2} /> : <Plus size={18} strokeWidth={2} />}
                     </button>
-                    <span className="salat-pgs-label">PGS</span>
-                    <span className="salat-pgs-count">
-                      {isDone ? targetPgs : 0}/{targetPgs}
+                    <div className="salat-stepper" aria-label={`${name} pages count`}>
+                      <button
+                        type="button"
+                        className="salat-step-btn"
+                        onClick={() => setSalatPages(index, Math.max(0, pagesCount - 1))}
+                        disabled={pagesCount <= 0}
+                        aria-label={`Decrease ${name} pages`}
+                        data-testid={`button-salat-dec-${slug}`}
+                      >
+                        <Minus size={12} strokeWidth={2.2} aria-hidden="true" />
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        max={TOTAL_MUSHAF_PAGES}
+                        inputMode="numeric"
+                        className="salat-page-input"
+                        value={pagesCount}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            setSalatPages(index, 0);
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          if (Number.isFinite(parsed)) {
+                            setSalatPages(index, parsed);
+                          }
+                        }}
+                        aria-label={`${name} pages read`}
+                        data-testid={`input-salat-pages-${slug}`}
+                      />
+                      <button
+                        type="button"
+                        className="salat-step-btn"
+                        onClick={() => setSalatPages(index, Math.min(TOTAL_MUSHAF_PAGES, pagesCount + 1))}
+                        disabled={pagesCount >= TOTAL_MUSHAF_PAGES}
+                        aria-label={`Increase ${name} pages`}
+                        data-testid={`button-salat-inc-${slug}`}
+                      >
+                        <Plus size={12} strokeWidth={2.2} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <span className={`salat-pgs-count${isDone ? " is-done" : ""}`}>
+                      {isDone ? "Logged" : `Goal ${targetPgs}`}
                     </span>
                   </div>
                 );
@@ -764,7 +895,7 @@ function App() {
         <DialogContent className="j-modal" data-testid="dialog-log-progress">
           <DialogTitle className="j-modal-title">Log Reading Progress</DialogTitle>
           <DialogDescription className="j-modal-desc">
-            Select your Surah and Ayah. Mushaf page is optional — pages read are calculated automatically.
+            Enter either the Surah &amp; Ayah or the Madinah Mushaf page where you stopped. Both stay synced to your shared 604-page tally.
           </DialogDescription>
 
           <form className="j-form" onSubmit={handleSaveReading}>
@@ -777,7 +908,9 @@ function App() {
                     const nextId = Number(e.target.value);
                     setLogSurahId(e.target.value);
                     const s = progress.surahs.find((item) => item.id === nextId);
-                    setLogAyah(String(s && s.completed > 0 ? s.completed : 1));
+                    const nextAyah = s && s.completed > 0 ? s.completed : 1;
+                    setLogAyah(String(nextAyah));
+                    setLogPage(String(getMushafPage(nextId, nextAyah)));
                   }}
                   data-testid="select-log-surah"
                 >
@@ -796,7 +929,14 @@ function App() {
                   min={1}
                   max={selectedLogSurah.verses}
                   value={logAyah}
-                  onChange={(e) => setLogAyah(e.target.value)}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setLogAyah(raw);
+                    const num = Number(raw);
+                    if (Number.isInteger(num) && num >= 1 && num <= selectedLogSurah.verses) {
+                      setLogPage(String(getMushafPage(selectedLogSurah.id, num)));
+                    }
+                  }}
                   required
                   data-testid="input-log-ayah"
                 />
@@ -805,14 +945,23 @@ function App() {
 
             <div className="j-form-2">
               <label className="j-field">
-                <span>Mushaf Page (optional)</span>
+                <span>Mushaf Page (1–{TOTAL_MUSHAF_PAGES})</span>
                 <input
                   type="number"
                   min={1}
-                  max={604}
+                  max={TOTAL_MUSHAF_PAGES}
                   value={logPage}
-                  onChange={(e) => setLogPage(e.target.value)}
-                  placeholder={`Auto: Page ${calculatedLogPage}`}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setLogPage(raw);
+                    const num = Number(raw);
+                    if (Number.isInteger(num) && num >= 1 && num <= TOTAL_MUSHAF_PAGES) {
+                      const range = getMushafPageRange(num);
+                      setLogSurahId(String(range.endSurahId));
+                      setLogAyah(String(range.endAyah));
+                    }
+                  }}
+                  placeholder={`Page ${calculatedLogPage}`}
                   data-testid="input-log-page"
                 />
               </label>
@@ -829,6 +978,10 @@ function App() {
                 />
               </label>
             </div>
+
+            <p className="j-page-sync-preview" data-testid="text-log-page-preview">
+              Madinah Mushaf Page {activeLogPage}: {activeLogPageRangeLabel}
+            </p>
 
             <label className="j-field">
               <span>Note (optional)</span>
@@ -863,17 +1016,31 @@ function App() {
                       <div>
                         <strong>{s.name} {entry.ayah}</strong>
                         <span>
-                          {entry.date} · Page {entry.page ?? getMushafPage(entry.surahId, entry.ayah)}
+                          {entry.date} · Page {getEntryPage(entry)}{entry.notes ? ` · ${entry.notes}` : ""}
                         </span>
                       </div>
                       <button
                         type="button"
                         className="icon-square-btn icon-sm"
                         onClick={() =>
-                          update((c) => ({
-                            ...c,
-                            readingEntries: c.readingEntries.filter((x) => x.id !== entry.id),
-                          }))
+                          update((c) => {
+                            let nextChecks = c.portionChecks;
+                            if (entry.salatKey) {
+                              const [entryDate, idxStr] = entry.salatKey.split(":");
+                              const idx = Number(idxStr);
+                              const dayChecks = c.portionChecks[entryDate];
+                              if (dayChecks && Number.isInteger(idx) && idx >= 0 && idx < dayChecks.length) {
+                                const updatedDay = [...dayChecks];
+                                updatedDay[idx] = false;
+                                nextChecks = { ...c.portionChecks, [entryDate]: updatedDay };
+                              }
+                            }
+                            return {
+                              ...c,
+                              portionChecks: nextChecks,
+                              readingEntries: c.readingEntries.filter((x) => x.id !== entry.id),
+                            };
+                          })
                         }
                         aria-label={`Delete ${s.name} ${entry.ayah}`}
                       >
