@@ -32,7 +32,7 @@ A private, local-first Ramadan Quran companion for saving reading positions, aud
 
 - Reading data stays in browser local storage; no account or server-side user data is required.
 - Export and import use a versioned JSON backup so users can move their own data between browsers.
-- Surah progress uses the furthest saved Ayah per Surah; Mushaf page tracking and the 30-day page plan remain separate measures.
+- All reading inputs share one Quran position. The current position drives the 604-page tally and sequential Surah progress; audio bookmarks remain separate.
 - Quran.com chapter and Juz metadata is bundled locally so the app works without a Quran data request at runtime.
 
 ## Product

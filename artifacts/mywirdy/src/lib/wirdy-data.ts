@@ -225,16 +225,18 @@ export function getSurah(surahId: number): Surah {
 }
 
 export function getSurahProgress(entries: ReadingEntry[]) {
-  const lastAyahBySurah = new Map<number, number>();
-  for (const entry of entries) {
-    lastAyahBySurah.set(
-      entry.surahId,
-      Math.max(lastAyahBySurah.get(entry.surahId) ?? 0, entry.ayah),
-    );
-  }
+  // Surah bars reflect the same single current reading position as the 604-page
+  // tally. Treat the Quran as a continuous sequence: every Surah before the
+  // current location is complete, the current Surah is partial, and later
+  // Surahs are not started. This keeps Juz, Salat, Ayah, and page inputs aligned.
+  const latest = getLatestReadingEntry(entries);
 
   return SURAHS.map((surah) => {
-    const completed = Math.min(lastAyahBySurah.get(surah.id) ?? 0, surah.verses);
+    const completed = !latest || surah.id > latest.surahId
+      ? 0
+      : surah.id < latest.surahId
+        ? surah.verses
+        : Math.min(latest.ayah, surah.verses);
     return {
       ...surah,
       completed,
