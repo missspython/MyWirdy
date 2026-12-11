@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: quran-foundation
+    description: Development-only Quran Foundation verification
 paths:
   /healthz:
     get:
@@ -24,6 +26,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /quran-foundation/prelive-check:
+    get:
+      operationId: verifyQuranFoundationPrelive
+      tags: [quran-foundation]
+      summary: Verify Quran Foundation pre-live metadata access
+      description: Development-only check for chapters 1 and 2, Juz 1 and 2, and selected Madani page boundaries. No Quran verse text is returned.
+      responses:
+        "200":
+          description: Verification result, including any unavailable metadata sections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuranFoundationPreliveCheck"
+        "404":
+          description: This development-only verification endpoint is disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +54,109 @@ components:
           type: string
       required:
         - status
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    QuranFoundationPreliveCheck:
+      type: object
+      properties:
+        environment:
+          type: string
+          enum: [prelive]
+        status:
+          type: string
+          enum: [success, partial, error]
+        authentication:
+          type: string
+          enum: [success, failed]
+        chapters:
+          $ref: "#/components/schemas/QuranFoundationChapterSection"
+        juzs:
+          $ref: "#/components/schemas/QuranFoundationJuzSection"
+        pageBoundaries:
+          $ref: "#/components/schemas/QuranFoundationPageSection"
+      required: [environment, status, authentication, chapters, juzs, pageBoundaries]
+    QuranFoundationChapterSection:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [available, unavailable]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuranFoundationChapter"
+        message:
+          type: string
+      required: [status, items]
+    QuranFoundationChapter:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        arabicName:
+          type: string
+        versesCount:
+          type: integer
+      required: [id, name, arabicName, versesCount]
+    QuranFoundationJuzSection:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [available, unavailable]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuranFoundationJuz"
+        message:
+          type: string
+      required: [status, items]
+    QuranFoundationJuz:
+      type: object
+      properties:
+        juzNumber:
+          type: integer
+        firstVerseId:
+          type: integer
+        lastVerseId:
+          type: integer
+        versesCount:
+          type: integer
+        verseMapping:
+          type: object
+          additionalProperties:
+            type: string
+      required: [juzNumber, firstVerseId, lastVerseId, versesCount, verseMapping]
+    QuranFoundationPageSection:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [available, unavailable]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuranFoundationPageBoundary"
+        message:
+          type: string
+      required: [status, items]
+    QuranFoundationPageBoundary:
+      type: object
+      properties:
+        pageNumber:
+          type: integer
+        mushafId:
+          type: integer
+        firstVerseKey:
+          type: string
+        lastVerseKey:
+          type: string
+      required: [pageNumber, mushafId, firstVerseKey, lastVerseKey]
 
