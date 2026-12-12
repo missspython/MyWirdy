@@ -162,12 +162,11 @@ function auditCollection<T>(
 
   for (const record of records) {
     const rawId = getId(record);
-    const id = typeof rawId === "number" ? rawId : Number(rawId);
-    if (!Number.isInteger(id) || id < 1) {
+    if (typeof rawId !== "number" || !Number.isInteger(rawId) || rawId < 1) {
       invalidIdRecords += 1;
       continue;
     }
-    counts.set(id, (counts.get(id) ?? 0) + 1);
+    counts.set(rawId, (counts.get(rawId) ?? 0) + 1);
   }
 
   const duplicateIds = [...counts]
@@ -314,8 +313,15 @@ function compareChapters(
   );
   const apiById = new Map<number, ApiChapter>();
   for (const chapter of apiChapters) {
-    const id = Number(chapter?.id);
-    if (Number.isInteger(id) && id > 0) apiById.set(id, chapter);
+    const id = chapter?.id;
+    if (
+      typeof id === "number"
+      && Number.isInteger(id)
+      && id >= 1
+      && id <= EXPECTED_CHAPTERS
+    ) {
+      apiById.set(id, chapter);
+    }
   }
   const mismatches: Array<Record<string, unknown>> = [];
   const nameFormattingDifferences: Array<Record<string, unknown>> = [];
@@ -447,8 +453,15 @@ function compareJuzs(
   );
   const apiByNumber = new Map<number, ApiJuz>();
   for (const juz of apiJuzs) {
-    const number = Number(juz?.juzNumber);
-    if (Number.isInteger(number) && number > 0) apiByNumber.set(number, juz);
+    const number = juz?.juzNumber;
+    if (
+      typeof number === "number"
+      && Number.isInteger(number)
+      && number >= 1
+      && number <= EXPECTED_JUZS
+    ) {
+      apiByNumber.set(number, juz);
+    }
   }
   const mismatches: Array<Record<string, unknown>> = [];
   let matchingRecords = 0;
@@ -1491,6 +1504,50 @@ async function runLocalTests(): Promise<void> {
       && duplicateAudit.missingIds[0] === 2
       && duplicateAudit.unexpectedIds[0] === 3,
     "detects duplicate, missing, and unexpected IDs",
+  );
+  const invalidIdRecords: Array<{ id: unknown }> = [
+    { id: "1" },
+    { id: true },
+    { id: null },
+    { id: 1.5 },
+    { id: Number.NaN },
+    { id: { value: 1 } },
+  ];
+  const invalidIdAudit = auditCollection(invalidIdRecords, [1, 2], (record) => record.id);
+  check(
+    !invalidIdAudit.complete
+      && invalidIdAudit.invalidIdRecords === invalidIdRecords.length
+      && invalidIdAudit.uniqueRecords === 0
+      && invalidIdAudit.missingIds.length === 2,
+    "rejects string, boolean, null, decimal, NaN, and object IDs",
+  );
+  const outOfRangeAudit = auditCollection(
+    [{ id: 1 }, { id: 2 }, { id: 3 }],
+    [1, 2],
+    (record) => record.id,
+  );
+  check(
+    !outOfRangeAudit.complete && outOfRangeAudit.unexpectedIds[0] === 3,
+    "rejects integer IDs outside the expected range",
+  );
+  const malformedChapter = {
+    id: "1",
+    nameSimple: fixtureSurahs[0].name,
+    nameArabic: fixtureSurahs[0].arabic,
+    versesCount: fixtureSurahs[0].verses,
+  } as unknown as ApiChapter;
+  const malformedJuz = {
+    ...fixtureApiJuzs[0],
+    juzNumber: true,
+  } as unknown as ApiJuz;
+  const malformedChapterComparison = compareChapters([fixtureSurahs[0]], [malformedChapter]);
+  const malformedJuzComparison = compareJuzs([fixtureJuzs[0]], [malformedJuz], fixtureMappings);
+  check(
+    malformedChapterComparison.matchingRecords === 0
+      && malformedChapterComparison.completeness.invalidIdRecords === 1
+      && malformedJuzComparison.matchingRecords === 0
+      && malformedJuzComparison.completeness.invalidIdRecords === 1,
+    "does not match string chapter IDs or boolean Juz numbers",
   );
 
   const incompletePages: PageLookupResult[] = Array.from({ length: EXPECTED_PAGES }, (_, index) => {
