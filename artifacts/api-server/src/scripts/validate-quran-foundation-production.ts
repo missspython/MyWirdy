@@ -85,6 +85,32 @@ type PageLookupResult =
 type LocalPageRange = PageBoundary;
 type VerseRange = { startAyah: number; endAyah: number };
 
+type CollectionAudit = {
+  returnedRecords: number;
+  uniqueRecords: number;
+  expectedRecords: number;
+  duplicateIds: number[];
+  missingIds: number[];
+  unexpectedIds: number[];
+  invalidIdRecords: number;
+  complete: boolean;
+};
+
+type PageRetrievalAudit = {
+  requested: number;
+  attempted: number;
+  successful: number;
+  failed: number;
+  unattempted: number;
+  attemptedPageNumbers: number[];
+  successfulPageNumbers: number[];
+  failedPageNumbers: number[];
+  unattemptedPageNumbers: number[];
+  missingPageNumbers: number[];
+  unexpectedPageNumbers: number[];
+  complete: boolean;
+};
+
 const workspaceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 let sharedRateLimitUntil = 0;
 
@@ -123,6 +149,53 @@ async function readJson<T>(relativePath: string): Promise<T> {
   const fullPath = path.join(workspaceRoot, relativePath);
   const source = await readFile(fullPath, "utf8");
   return JSON.parse(source) as T;
+}
+
+function auditCollection<T>(
+  records: T[],
+  expectedIds: number[],
+  getId: (record: T) => unknown,
+): CollectionAudit {
+  const expected = new Set(expectedIds);
+  const counts = new Map<number, number>();
+  let invalidIdRecords = 0;
+
+  for (const record of records) {
+    const rawId = getId(record);
+    const id = typeof rawId === "number" ? rawId : Number(rawId);
+    if (!Number.isInteger(id) || id < 1) {
+      invalidIdRecords += 1;
+      continue;
+    }
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+
+  const duplicateIds = [...counts]
+    .filter(([, count]) => count > 1)
+    .map(([id]) => id)
+    .sort((a, b) => a - b);
+  const missingIds = expectedIds.filter((id) => !counts.has(id));
+  const unexpectedIds = [...counts.keys()]
+    .filter((id) => !expected.has(id))
+    .sort((a, b) => a - b);
+  const uniqueRecords = counts.size;
+
+  return {
+    returnedRecords: records.length,
+    uniqueRecords,
+    expectedRecords: expectedIds.length,
+    duplicateIds,
+    missingIds,
+    unexpectedIds,
+    invalidIdRecords,
+    complete:
+      records.length === expectedIds.length
+      && uniqueRecords === expectedIds.length
+      && duplicateIds.length === 0
+      && missingIds.length === 0
+      && unexpectedIds.length === 0
+      && invalidIdRecords === 0,
+  };
 }
 
 function buildSurahIndexes(surahs: LocalSurah[]) {
@@ -234,19 +307,23 @@ function compareChapters(
   localSurahs: LocalSurah[],
   apiChapters: ApiChapter[],
 ) {
-  const apiById = new Map(apiChapters.map((chapter) => [Number(chapter.id), chapter]));
-  const localIds = new Set(localSurahs.map((surah) => surah.id));
+  const collectionAudit = auditCollection(
+    apiChapters,
+    Array.from({ length: EXPECTED_CHAPTERS }, (_, index) => index + 1),
+    (chapter) => chapter?.id,
+  );
+  const apiById = new Map<number, ApiChapter>();
+  for (const chapter of apiChapters) {
+    const id = Number(chapter?.id);
+    if (Number.isInteger(id) && id > 0) apiById.set(id, chapter);
+  }
   const mismatches: Array<Record<string, unknown>> = [];
   const nameFormattingDifferences: Array<Record<string, unknown>> = [];
-  const missingApiIds: number[] = [];
   let matchingRecords = 0;
 
   for (const surah of localSurahs) {
     const chapter = apiById.get(surah.id);
-    if (!chapter) {
-      missingApiIds.push(surah.id);
-      continue;
-    }
+    if (!chapter) continue;
 
     const recordMismatches: Array<Record<string, unknown>> = [];
     let hasFormattingOnlyNameDifference = false;
@@ -262,9 +339,11 @@ function compareChapters(
     for (const [field, localValue, apiValue] of [
       ["name", surah.name, chapter.nameSimple],
       ["arabic", surah.arabic, chapter.nameArabic],
-    ] as const) {
+    ] as const satisfies ReadonlyArray<readonly [string, string, unknown]>) {
       if (localValue === apiValue) continue;
-      if (normalizeName(localValue) === normalizeName(apiValue)) {
+      if (typeof apiValue !== "string") {
+        recordMismatches.push({ field, local: localValue, api: apiValue ?? null, issue: "Missing or invalid API field" });
+      } else if (normalizeName(localValue) === normalizeName(apiValue)) {
         nameFormattingDifferences.push({
           surahId: surah.id,
           field,
@@ -288,17 +367,11 @@ function compareChapters(
     }
   }
 
-  const extraApiIds = apiChapters
-    .map((chapter) => Number(chapter.id))
-    .filter((id) => !localIds.has(id))
-    .sort((a, b) => a - b);
-
   return {
     localRecords: localSurahs.length,
     apiRecords: apiChapters.length,
     matchingRecords,
-    missingApiIds,
-    extraApiIds,
+    completeness: collectionAudit,
     mismatches,
     nameFormattingDifferences,
   };
@@ -309,7 +382,7 @@ function formatRange(range: VerseRange): string {
 }
 
 function parseRange(value: unknown): VerseRange | undefined {
-  const match = /^\\s*(\\d+)(?:\\s*-\\s*(\\d+))?\\s*$/.exec(String(value));
+  const match = /^\s*(\d+)(?:\s*[-–—−]\s*(\d+))?\s*$/u.exec(String(value ?? ""));
   if (!match) return undefined;
 
   const startAyah = Number(match[1]);
@@ -366,18 +439,22 @@ function compareJuzs(
   apiJuzs: ApiJuz[],
   localMappings: Map<number, Record<string, string>>,
 ) {
-  const apiByNumber = new Map(apiJuzs.map((juz) => [Number(juz.juzNumber), juz]));
-  const localNumbers = new Set(localJuzs.map((juz) => juz.number));
-  const missingApiNumbers: number[] = [];
+  const collectionAudit = auditCollection(
+    apiJuzs,
+    Array.from({ length: EXPECTED_JUZS }, (_, index) => index + 1),
+    (juz) => juz?.juzNumber,
+  );
+  const apiByNumber = new Map<number, ApiJuz>();
+  for (const juz of apiJuzs) {
+    const number = Number(juz?.juzNumber);
+    if (Number.isInteger(number) && number > 0) apiByNumber.set(number, juz);
+  }
   const mismatches: Array<Record<string, unknown>> = [];
   let matchingRecords = 0;
 
   for (const local of localJuzs) {
     const api = apiByNumber.get(local.number);
-    if (!api) {
-      missingApiNumbers.push(local.number);
-      continue;
-    }
+    if (!api) continue;
 
     const differences: Array<Record<string, unknown>> = [];
     for (const [field, localValue, apiValue] of [
@@ -389,7 +466,18 @@ function compareJuzs(
     }
 
     const expectedMapping = localMappings.get(local.number) ?? {};
-    const apiMapping = api.verseMapping ?? {};
+    const rawApiMapping: unknown = api.verseMapping;
+    const isApiMappingValid =
+      rawApiMapping !== null && typeof rawApiMapping === "object" && !Array.isArray(rawApiMapping);
+    const apiMapping = isApiMappingValid ? rawApiMapping as Record<string, unknown> : {};
+    if (!isApiMappingValid) {
+      differences.push({
+        field: "verseMapping",
+        local: expectedMapping,
+        api: rawApiMapping ?? null,
+        issue: "Missing or invalid mapping object",
+      });
+    }
     const chapterIds = [...new Set([...Object.keys(expectedMapping), ...Object.keys(apiMapping)])]
       .sort((a, b) => Number(a) - Number(b));
     const mappingDifferences: Array<Record<string, unknown>> = [];
@@ -422,17 +510,11 @@ function compareJuzs(
     }
   }
 
-  const extraApiNumbers = apiJuzs
-    .map((juz) => Number(juz.juzNumber))
-    .filter((number) => !localNumbers.has(number))
-    .sort((a, b) => a - b);
-
   return {
     localRecords: localJuzs.length,
     apiRecords: apiJuzs.length,
     matchingRecords,
-    missingApiNumbers,
-    extraApiNumbers,
+    completeness: collectionAudit,
     mismatches,
   };
 }
@@ -463,17 +545,26 @@ function collectAnomalyRanges(
 }
 
 function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
-  const surahById = new Map(surahs.map((surah) => [surah.id, surah]));
+  const indexes = buildSurahIndexes(surahs);
   const counts = new Map(surahs.map((surah) => [surah.id, new Uint8Array(surah.verses + 1)]));
   const malformedMappings: Array<Record<string, unknown>> = [];
+  const boundaryMismatches: Array<Record<string, unknown>> = [];
 
   for (const juz of juzs) {
+    const mappedRanges: Array<{
+      chapterId: number;
+      startAyah: number;
+      endAyah: number;
+      firstVerseId: number;
+      lastVerseId: number;
+    }> = [];
     for (const [chapterKey, rawRange] of Object.entries(juz.verseMapping ?? {})) {
       const surahId = Number(chapterKey);
-      const surah = surahById.get(surahId);
+      const surah = indexes.surahById.get(surahId);
       const range = parseRange(rawRange);
       if (
         !surah
+        || !Number.isInteger(surahId)
         || !range
         || range.startAyah < 1
         || range.endAyah > (surah?.verses ?? 0)
@@ -487,6 +578,62 @@ function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
       for (let ayah = range.startAyah; ayah <= range.endAyah; ayah += 1) {
         verseCounts[ayah] = Math.min(255, verseCounts[ayah] + 1);
       }
+      const firstVerseId = verseOrdinal(
+        surahId,
+        range.startAyah,
+        indexes.surahById,
+        indexes.ordinalBeforeSurah,
+      );
+      const lastVerseId = verseOrdinal(
+        surahId,
+        range.endAyah,
+        indexes.surahById,
+        indexes.ordinalBeforeSurah,
+      );
+      if (firstVerseId !== undefined && lastVerseId !== undefined) {
+        mappedRanges.push({ chapterId: surahId, ...range, firstVerseId, lastVerseId });
+      }
+    }
+
+    mappedRanges.sort((a, b) => a.firstVerseId - b.firstVerseId);
+    const mappedVerseCount = mappedRanges.reduce(
+      (sum, range) => sum + range.endAyah - range.startAyah + 1,
+      0,
+    );
+    const firstMappedVerseId = mappedRanges[0]?.firstVerseId;
+    const lastMappedVerseId = mappedRanges.at(-1)?.lastVerseId;
+    const internalGapsOrOverlaps: Array<Record<string, unknown>> = [];
+    for (let index = 1; index < mappedRanges.length; index += 1) {
+      const previous = mappedRanges[index - 1];
+      const current = mappedRanges[index];
+      if (current.firstVerseId !== previous.lastVerseId + 1) {
+        internalGapsOrOverlaps.push({
+          previousChapterId: previous.chapterId,
+          previousEndAyah: previous.endAyah,
+          nextChapterId: current.chapterId,
+          nextStartAyah: current.startAyah,
+          expectedNextVerseId: previous.lastVerseId + 1,
+          actualNextVerseId: current.firstVerseId,
+        });
+      }
+    }
+    if (
+      mappedRanges.length === 0
+      || firstMappedVerseId !== juz.firstVerseId
+      || lastMappedVerseId !== juz.lastVerseId
+      || mappedVerseCount !== juz.versesCount
+      || internalGapsOrOverlaps.length > 0
+    ) {
+      boundaryMismatches.push({
+        juzNumber: juz.juzNumber,
+        firstVerseId: juz.firstVerseId,
+        mappedFirstVerseId: firstMappedVerseId ?? null,
+        lastVerseId: juz.lastVerseId,
+        mappedLastVerseId: lastMappedVerseId ?? null,
+        versesCount: juz.versesCount,
+        mappedVerseCount,
+        internalGapsOrOverlaps,
+      });
     }
   }
 
@@ -505,13 +652,18 @@ function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
 
   const anomalyCount = uncoveredAyahs + overlappingAyahs;
   return {
-    expectedAyahs: surahs.reduce((sum, surah) => sum + surah.verses, 0),
+    expectedAyahs: indexes.totalAyahs,
     uniqueCoveredAyahs,
     uncoveredAyahs,
     overlappingAyahs,
-    complete: anomalyCount === 0 && malformedMappings.length === 0,
+    complete:
+      indexes.totalAyahs === EXPECTED_AYAHS
+      && anomalyCount === 0
+      && malformedMappings.length === 0
+      && boundaryMismatches.length === 0,
     anomalyRanges: collectAnomalyRanges(counts, surahs, anomalyCount),
     malformedMappings,
+    boundaryMismatches,
   };
 }
 
@@ -707,6 +859,9 @@ function localConsistency(
     pageBoundariesCoverAllAyahs: localBoundaryCoverage.complete,
     pageRangeMismatches,
     juzRecords: juzs.length,
+    juzIdsContinuous:
+      juzs.length === EXPECTED_JUZS
+      && [...juzs].sort((a, b) => a.number - b.number).every((juz, index) => juz.number === index + 1),
     juzBoundariesCoverAllAyahs: localJuzBoundaryCoverage.complete,
     juzBoundaryMismatches,
     juzCountTotal: juzs.reduce((sum, juz) => sum + juz.verseCount, 0),
@@ -867,6 +1022,46 @@ async function fetchAllPageBoundaries(
   });
 }
 
+function auditPageRetrieval(results: PageLookupResult[]): PageRetrievalAudit {
+  const expectedPageNumbers = Array.from({ length: EXPECTED_PAGES }, (_, index) => index + 1);
+  const returnedPageNumbers = results.map((result) => result.pageNumber);
+  const returnedSet = new Set(returnedPageNumbers);
+  const attempted = results.filter((result) => result.attempts > 0);
+  const successful = results.filter((result) => result.ok);
+  const failed = results.filter((result) => !result.ok && result.attempts > 0);
+  const unattempted = results.filter((result) => !result.ok && result.attempts === 0);
+  const missingPageNumbers = expectedPageNumbers.filter((pageNumber) => !returnedSet.has(pageNumber));
+  const expectedSet = new Set(expectedPageNumbers);
+  const unexpectedPageNumbers = [...returnedSet]
+    .filter((pageNumber) => !expectedSet.has(pageNumber))
+    .sort((a, b) => a - b);
+  const hasDuplicatePageNumbers = returnedPageNumbers.length !== returnedSet.size;
+
+  return {
+    requested: results.length,
+    attempted: attempted.length,
+    successful: successful.length,
+    failed: failed.length,
+    unattempted: unattempted.length,
+    attemptedPageNumbers: attempted.map((result) => result.pageNumber),
+    successfulPageNumbers: successful.map((result) => result.pageNumber),
+    failedPageNumbers: failed.map((result) => result.pageNumber),
+    unattemptedPageNumbers: unattempted.map((result) => result.pageNumber),
+    missingPageNumbers,
+    unexpectedPageNumbers,
+    complete:
+      results.length === EXPECTED_PAGES
+      && returnedSet.size === EXPECTED_PAGES
+      && !hasDuplicatePageNumbers
+      && missingPageNumbers.length === 0
+      && unexpectedPageNumbers.length === 0
+      && attempted.length === EXPECTED_PAGES
+      && successful.length === EXPECTED_PAGES
+      && failed.length === 0
+      && unattempted.length === 0,
+  };
+}
+
 async function requestProductionPageToken(
   clientId: string,
   clientSecret: string,
@@ -913,6 +1108,7 @@ function comparePageBoundaries(
   apiPages: PageLookupResult[],
   surahs: LocalSurah[],
 ) {
+  const retrieval = auditPageRetrieval(apiPages);
   const localByNumber = new Map(localRanges.map((boundary) => [boundary.pageNumber, boundary]));
   const successfulApiPages = apiPages.filter((page): page is Extract<PageLookupResult, { ok: true }> => page.ok);
   const mismatches: Array<Record<string, unknown>> = [];
@@ -947,17 +1143,24 @@ function comparePageBoundaries(
 
   return {
     localRecords: localRanges.length,
-    requestedPages: apiPages.length,
+    retrieval,
     successfulRecords: successfulApiPages.length,
     matchingRecords: successfulApiPages.length - mismatches.length,
     failedPages: apiPages
-      .filter((page) => !page.ok)
+      .filter((page): page is Extract<PageLookupResult, { ok: false }> => !page.ok && page.attempts > 0)
       .map(({ pageNumber, attempts, httpStatus, errorType, notAttempted }) => ({
         pageNumber,
         attempts,
         ...(httpStatus === undefined ? {} : { httpStatus }),
         ...(errorType === undefined ? {} : { errorType }),
         ...(notAttempted ? { notAttempted } : {}),
+      })),
+    unattemptedPages: apiPages
+      .filter((page): page is Extract<PageLookupResult, { ok: false }> => !page.ok && page.attempts === 0)
+      .map(({ pageNumber, httpStatus, errorType }) => ({
+        pageNumber,
+        ...(httpStatus === undefined ? {} : { httpStatus }),
+        ...(errorType === undefined ? {} : { errorType }),
       })),
     mismatches,
     coverage: pageCoverage,
@@ -970,7 +1173,7 @@ async function main(): Promise<void> {
   if (!clientId || !clientSecret) {
     console.log(JSON.stringify({
       environment: "production",
-      status: "not-run",
+      status: "INCOMPLETE",
       credentials: {
         clientIdPresent: Boolean(clientId),
         clientSecretPresent: Boolean(clientSecret),
@@ -1016,6 +1219,12 @@ async function main(): Promise<void> {
     () => client.content.v4.juzs.list({ mushaf: MADINAH_MUSHAF_ID }),
   );
   const tokenResult = await requestProductionPageToken(clientId, clientSecret);
+  const chapterPayload: unknown = chapterResult.ok ? chapterResult.data : undefined;
+  const juzPayload: unknown = juzResult.ok ? juzResult.data : undefined;
+  const chapterArrayValid = Array.isArray(chapterPayload);
+  const juzArrayValid = Array.isArray(juzPayload);
+  const apiChapters = chapterArrayValid ? chapterPayload as ApiChapter[] : [];
+  const apiJuzs = juzArrayValid ? juzPayload as ApiJuz[] : [];
 
   const pageResults = tokenResult.ok
     ? await fetchAllPageBoundaries(clientId, tokenResult.data)
@@ -1028,43 +1237,10 @@ async function main(): Promise<void> {
         notAttempted: true,
       }));
 
-  const chapterComparison = chapterResult.ok
-    ? compareChapters(localSurahs, chapterResult.data)
-    : {
-        localRecords: localSurahs.length,
-        apiRecords: 0,
-        matchingRecords: 0,
-        missingApiIds: [],
-        extraApiIds: [],
-        mismatches: [],
-        nameFormattingDifferences: [],
-        requestFailure: chapterResult.error,
-      };
-  const juzComparison = juzResult.ok
-    ? compareJuzs(localJuzs, juzResult.data, localJuzMappings)
-    : {
-        localRecords: localJuzs.length,
-        apiRecords: 0,
-        matchingRecords: 0,
-        missingApiNumbers: [],
-        extraApiNumbers: [],
-        mismatches: [],
-        requestFailure: juzResult.error,
-      };
-  const juzCoverage = juzResult.ok
-    ? checkJuzCoverage(juzResult.data, localSurahs)
-    : {
-        expectedAyahs: totalAyahs,
-        uniqueCoveredAyahs: 0,
-        uncoveredAyahs: totalAyahs,
-        overlappingAyahs: 0,
-        complete: false,
-        anomalyRanges: [],
-        malformedMappings: [],
-      };
+  const chapterComparison = compareChapters(localSurahs, apiChapters);
+  const juzComparison = compareJuzs(localJuzs, apiJuzs, localJuzMappings);
+  const juzCoverage = checkJuzCoverage(apiJuzs, localSurahs);
   const pageComparison = comparePageBoundaries(localPageRanges, pageResults, localSurahs);
-
-  const pageFailures = pageResults.filter((page) => !page.ok).length;
   const localIssueCount =
     Number(!localChecks.surahIdsContinuous)
     + Number(localChecks.totalAyahs !== EXPECTED_AYAHS)
@@ -1072,44 +1248,103 @@ async function main(): Promise<void> {
     + Number(!localChecks.pageBoundariesCoverAllAyahs)
     + localChecks.pageRangeMismatches.length
     + Number(localChecks.juzRecords !== EXPECTED_JUZS)
+    + Number(!localChecks.juzIdsContinuous)
     + Number(!localChecks.juzBoundariesCoverAllAyahs)
     + localChecks.juzBoundaryMismatches.length;
-  const issueCount =
-    chapterComparison.missingApiIds.length
-    + chapterComparison.extraApiIds.length
-    + chapterComparison.mismatches.length
-    + juzComparison.missingApiNumbers.length
-    + juzComparison.extraApiNumbers.length
-    + juzComparison.mismatches.length
-    + pageFailures
-    + pageComparison.mismatches.length
-    + localIssueCount
-    + Number(!pageComparison.coverage.complete)
-    + Number(!juzCoverage.complete)
-    + (chapterResult.ok ? 0 : 1)
-    + (juzResult.ok ? 0 : 1)
-    + (tokenResult.ok ? 0 : 1);
+  const chapterDifferences =
+    chapterComparison.mismatches.length
+    + chapterComparison.completeness.duplicateIds.length
+    + chapterComparison.completeness.unexpectedIds.length
+    + chapterComparison.completeness.invalidIdRecords;
+  const juzDifferences =
+    juzComparison.mismatches.length
+    + juzComparison.completeness.duplicateIds.length
+    + juzComparison.completeness.unexpectedIds.length
+    + juzComparison.completeness.invalidIdRecords
+    + juzCoverage.malformedMappings.length
+    + juzCoverage.boundaryMismatches.length
+    + Number(juzComparison.completeness.complete && juzCoverage.overlappingAyahs > 0)
+    + Number(juzComparison.completeness.complete && juzCoverage.uncoveredAyahs > 0);
+  const pageDifferences =
+    pageComparison.mismatches.length
+    + Number(pageComparison.retrieval.complete && pageComparison.coverage.boundaryErrors.length > 0)
+    + Number(pageComparison.retrieval.complete && pageComparison.coverage.continuityErrors.length > 0)
+    + Number(pageComparison.retrieval.complete && pageComparison.coverage.overlappingAyahs > 0)
+    + Number(pageComparison.retrieval.complete && pageComparison.coverage.uncoveredAyahs > 0);
+  const confirmedDifferenceCount = chapterDifferences + juzDifferences + pageDifferences + localIssueCount;
+
+  const incompleteReasons: string[] = [];
+  if (!chapterResult.ok) incompleteReasons.push("Chapter metadata request failed.");
+  else if (!chapterArrayValid) incompleteReasons.push("Chapter metadata response was not an array.");
+  if (!chapterComparison.completeness.complete) {
+    incompleteReasons.push("Chapter metadata did not contain exactly one valid record for each ID 1–114.");
+  }
+  if (!juzResult.ok) incompleteReasons.push("Juz metadata request failed.");
+  else if (!juzArrayValid) incompleteReasons.push("Juz metadata response was not an array.");
+  if (!juzComparison.completeness.complete) {
+    incompleteReasons.push("Juz metadata did not contain exactly one valid record for each number 1–30.");
+  }
+  if (!tokenResult.ok) incompleteReasons.push("Production page-lookup authentication failed.");
+  if (!pageComparison.retrieval.complete) {
+    incompleteReasons.push("Not all 604 page lookups were successfully completed.");
+  }
+  if (!juzCoverage.complete) incompleteReasons.push("Juz Ayah coverage could not be established.");
+  if (!pageComparison.coverage.complete) incompleteReasons.push("Page Ayah coverage could not be established.");
+  if (totalAyahs !== EXPECTED_AYAHS) incompleteReasons.push("Local Surah metadata does not total 6,236 Ayahs.");
+
+  const allRequiredChecksComplete =
+    chapterResult.ok
+    && chapterArrayValid
+    && chapterComparison.completeness.complete
+    && juzResult.ok
+    && juzArrayValid
+    && juzComparison.completeness.complete
+    && tokenResult.ok
+    && pageComparison.retrieval.complete
+    && juzCoverage.complete
+    && pageComparison.coverage.complete
+    && localChecks.surahIdsContinuous
+    && localChecks.juzIdsContinuous
+    && totalAyahs === EXPECTED_AYAHS;
+  const status =
+    confirmedDifferenceCount > 0
+      ? "FAIL"
+      : allRequiredChecksComplete
+        ? "PASS"
+        : "INCOMPLETE";
 
   const report = {
     environment: "production",
-    status: issueCount > 0
-      ? "completed-with-issues"
-      : chapterComparison.nameFormattingDifferences.length > 0
-        ? "complete-with-name-formatting-differences"
-        : "complete-match",
+    status,
+    statusRules: {
+      PASS: "All required datasets were retrieved, completeness was established, and all comparisons passed.",
+      FAIL: "At least one confirmed data or calculation discrepancy was found.",
+      INCOMPLETE: "Required data, requests, pagination/completeness evidence, or coverage checks were insufficient.",
+    },
+    incompleteReasons,
     endpoints: {
       gateway: PRODUCTION_GATEWAY_URL,
       oauth: PRODUCTION_OAUTH_URL,
       mushafId: MADINAH_MUSHAF_ID,
       verseTextRequested: false,
     },
+    metadataListCompleteness: {
+      sdkVersion: "3.21.0",
+      paginationBehavior:
+        "The SDK declarations expose chapters.list() as Chapter[] and juzs.list() as Juz[]; the documented convenience methods are Get all, with no pagination wrapper or pagination metadata. Completeness is established by exact expected unique IDs.",
+      chapters: chapterComparison.completeness,
+      juzs: juzComparison.completeness,
+    },
     summary: {
-      totalRecordsChecked:
-        chapterComparison.localRecords + juzComparison.localRecords + localPageRanges.length,
+      expectedRecords: {
+        chapters: EXPECTED_CHAPTERS,
+        juzs: EXPECTED_JUZS,
+        pageBoundaries: EXPECTED_PAGES,
+      },
+      confirmedDifferenceCount,
       chapterRecordsMatched: chapterComparison.matchingRecords,
       juzRecordsMatched: juzComparison.matchingRecords,
       pageBoundariesMatched: pageComparison.matchingRecords,
-      issueCount,
     },
     localConsistency: localChecks,
     chapters: chapterComparison,
@@ -1122,29 +1357,172 @@ async function main(): Promise<void> {
       expectedAyahs: EXPECTED_AYAHS,
       localSurahAyahTotal: totalAyahs,
       localPageBoundariesCoverAllAyahs: localChecks.pageBoundariesCoverAllAyahs,
-      apiPageBoundariesCoverAllAyahs: pageComparison.coverage.complete,
+      apiPageBoundariesCoverAllAyahs:
+        pageComparison.retrieval.complete && pageComparison.coverage.complete,
       apiJuzBoundariesCoverAllAyahs: juzCoverage.complete,
       allApiBoundariesCoverAllAyahs:
         totalAyahs === EXPECTED_AYAHS
+        && pageComparison.retrieval.complete
         && pageComparison.coverage.complete
         && juzCoverage.complete,
     },
     requestFailures: {
-      ...(chapterResult.ok ? {} : { chapters: chapterResult.error }),
-      ...(juzResult.ok ? {} : { juzs: juzResult.error }),
+      ...(chapterResult.ok
+        ? chapterArrayValid ? {} : { chapters: { operation: "Production chapter metadata list", errorType: "UnexpectedResponseShape" } }
+        : { chapters: chapterResult.error }),
+      ...(juzResult.ok
+        ? juzArrayValid ? {} : { juzs: { operation: "Production Juz metadata list", errorType: "UnexpectedResponseShape" } }
+        : { juzs: juzResult.error }),
       ...(tokenResult.ok ? {} : { pageLookupAuthentication: tokenResult.error }),
     },
   };
 
   console.log(JSON.stringify(report, null, 2));
-  if (issueCount > 0) process.exitCode = 1;
+  if (status !== "PASS") process.exitCode = 1;
 }
 
-main().catch((error: unknown) => {
-  console.error(JSON.stringify({
-    environment: "production",
-    status: "failed",
-    errorType: error instanceof Error ? error.name : typeof error,
+function assertLocalTest(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(`Local test failed: ${message}`);
+}
+
+async function runLocalTests(): Promise<void> {
+  let testsPassed = 0;
+  const check = (condition: unknown, message: string) => {
+    assertLocalTest(condition, message);
+    testsPassed += 1;
+  };
+
+  const basicRange = parseRange("1-7");
+  check(basicRange?.startAyah === 1 && basicRange.endAyah === 7, 'parses "1-7"');
+  const unicodeRange = parseRange(" 2–9 ");
+  check(unicodeRange?.startAyah === 2 && unicodeRange.endAyah === 9, "parses a trimmed Unicode-dash range");
+  check(parseRange("7")?.endAyah === 7, "parses a single-Ayah range");
+  check(parseRange("1-") === undefined && parseRange(undefined) === undefined, "rejects malformed and missing ranges");
+
+  const fixtureSurahs: LocalSurah[] = [
+    { id: 1, name: "A", arabic: "A", verses: 2, pageStart: 1, pageEnd: 1, translation: "A" },
+    { id: 2, name: "B", arabic: "B", verses: 3, pageStart: 1, pageEnd: 1, translation: "B" },
+    { id: 3, name: "C", arabic: "C", verses: 2, pageStart: 1, pageEnd: 1, translation: "C" },
+  ];
+  const fixtureJuzs: LocalJuz[] = [
+    { number: 1, endSurahId: 1, endAyah: 2, firstVerseId: 1, lastVerseId: 2, verseCount: 2 },
+    { number: 30, endSurahId: 3, endAyah: 2, firstVerseId: 3, lastVerseId: 7, verseCount: 5 },
+  ];
+  const fixtureMappings = deriveLocalJuzMappings(
+    fixtureJuzs,
+    new Map(fixtureSurahs.map((surah) => [surah.id, surah])),
+  );
+  check(fixtureMappings.get(1)?.["1"] === "1-2", "checks the first Juz begins at 1:1");
+  check(
+    fixtureMappings.get(30)?.["2"] === "1-3" && fixtureMappings.get(30)?.["3"] === "1-2",
+    "checks a Juz range crossing multiple chapters and the last Juz boundary",
+  );
+
+  const fixtureApiJuzs: ApiJuz[] = fixtureJuzs.map((juz) => ({
+    juzNumber: juz.number,
+    firstVerseId: juz.firstVerseId,
+    lastVerseId: juz.lastVerseId,
+    versesCount: juz.verseCount,
+    verseMapping: fixtureMappings.get(juz.number) ?? {},
   }));
-  process.exitCode = 1;
-});
+  const validCoverage = checkJuzCoverage(fixtureApiJuzs, fixtureSurahs);
+  check(
+    validCoverage.complete && validCoverage.uniqueCoveredAyahs === 7,
+    "checks all fixture Ayahs are covered by contiguous Juz ranges",
+  );
+  const malformedCoverage = checkJuzCoverage(
+    [{ ...fixtureApiJuzs[0], verseMapping: { "1": "malformed" } }],
+    fixtureSurahs,
+  );
+  check(
+    !malformedCoverage.complete && malformedCoverage.malformedMappings.length > 0,
+    "does not count malformed mappings as valid coverage",
+  );
+  const missingCoverage = checkJuzCoverage(
+    [{ ...fixtureApiJuzs[0], verseMapping: {} }],
+    fixtureSurahs,
+  );
+  check(!missingCoverage.complete && missingCoverage.uncoveredAyahs === 7, "detects missing Juz ranges");
+
+  const duplicateAudit = auditCollection(
+    [{ id: 1 }, { id: 1 }, { id: 3 }],
+    [1, 2],
+    (record) => record.id,
+  );
+  check(
+    !duplicateAudit.complete
+      && duplicateAudit.duplicateIds[0] === 1
+      && duplicateAudit.missingIds[0] === 2
+      && duplicateAudit.unexpectedIds[0] === 3,
+    "detects duplicate, missing, and unexpected IDs",
+  );
+
+  const incompletePages: PageLookupResult[] = Array.from({ length: EXPECTED_PAGES }, (_, index) => {
+    const pageNumber = index + 1;
+    if (pageNumber === 1) {
+      return { pageNumber, ok: true, attempts: 1, firstVerseKey: "1:1", lastVerseKey: "1:7" };
+    }
+    if (pageNumber === 2) {
+      return { pageNumber, ok: false, attempts: 4, httpStatus: 503 };
+    }
+    return { pageNumber, ok: false, attempts: 0, notAttempted: true };
+  });
+  const pageAudit = auditPageRetrieval(incompletePages);
+  check(
+    !pageAudit.complete
+      && pageAudit.attempted === 2
+      && pageAudit.successful === 1
+      && pageAudit.failed === 1
+      && pageAudit.unattempted === EXPECTED_PAGES - 2,
+    "keeps incomplete page retrieval from passing",
+  );
+
+  const [actualSurahs, actualJuzs] = await Promise.all([
+    readJson<LocalSurah[]>("artifacts/mywirdy/src/data/surahs.json"),
+    readJson<LocalJuz[]>("artifacts/mywirdy/src/data/juzs.json"),
+  ]);
+  const actualMappings = deriveLocalJuzMappings(
+    actualJuzs,
+    new Map(actualSurahs.map((surah) => [surah.id, surah])),
+  );
+  const actualFirstJuz = actualJuzs.find((juz) => juz.number === 1);
+  const actualLastJuz = actualJuzs.find((juz) => juz.number === EXPECTED_JUZS);
+  const firstActualRange = parseRange(actualMappings.get(1)?.["1"]);
+  const lastActualRange = actualLastJuz
+    ? parseRange(actualMappings.get(EXPECTED_JUZS)?.[String(actualLastJuz.endSurahId)])
+    : undefined;
+  check(
+    Boolean(actualFirstJuz && firstActualRange?.startAyah === 1),
+    "checks the actual local first Juz boundary",
+  );
+  check(
+    Boolean(actualLastJuz && lastActualRange?.endAyah === actualLastJuz.endAyah),
+    "checks the actual local last Juz boundary",
+  );
+
+  console.log(JSON.stringify({
+    status: "LOCAL_TESTS_PASS",
+    testsPassed,
+    productionApiRequestsMade: 0,
+  }));
+}
+
+if (process.argv.includes("--self-test")) {
+  runLocalTests().catch((error: unknown) => {
+    console.error(JSON.stringify({
+      status: "LOCAL_TESTS_FAIL",
+      errorType: error instanceof Error ? error.name : typeof error,
+      errorMessage: error instanceof Error ? error.message : "Non-Error thrown",
+    }));
+    process.exitCode = 1;
+  });
+} else {
+  main().catch((error: unknown) => {
+    console.error(JSON.stringify({
+      environment: "production",
+      status: "INCOMPLETE",
+      errorType: error instanceof Error ? error.name : typeof error,
+    }));
+    process.exitCode = 1;
+  });
+}
