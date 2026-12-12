@@ -382,7 +382,8 @@ function formatRange(range: VerseRange): string {
 }
 
 function parseRange(value: unknown): VerseRange | undefined {
-  const match = /^\s*(\d+)(?:\s*[-–—−]\s*(\d+))?\s*$/u.exec(String(value ?? ""));
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const match = /^\s*(\d+)(?:\s*[-–—−]\s*(\d+))?\s*$/u.exec(String(value));
   if (!match) return undefined;
 
   const startAyah = Number(match[1]);
@@ -544,7 +545,11 @@ function collectAnomalyRanges(
   return ranges.slice(0, Math.min(ranges.length, Math.max(anomalyCount, 200)));
 }
 
-function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
+function checkJuzCoverage(
+  juzs: ApiJuz[],
+  surahs: LocalSurah[],
+  expectedAyahCount: number = EXPECTED_AYAHS,
+) {
   const indexes = buildSurahIndexes(surahs);
   const counts = new Map(surahs.map((surah) => [surah.id, new Uint8Array(surah.verses + 1)]));
   const malformedMappings: Array<Record<string, unknown>> = [];
@@ -558,7 +563,12 @@ function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
       firstVerseId: number;
       lastVerseId: number;
     }> = [];
-    for (const [chapterKey, rawRange] of Object.entries(juz.verseMapping ?? {})) {
+    const rawMapping: unknown = juz.verseMapping;
+    const mappingEntries =
+      rawMapping !== null && typeof rawMapping === "object" && !Array.isArray(rawMapping)
+        ? Object.entries(rawMapping as Record<string, unknown>)
+        : [];
+    for (const [chapterKey, rawRange] of mappingEntries) {
       const surahId = Number(chapterKey);
       const surah = indexes.surahById.get(surahId);
       const range = parseRange(rawRange);
@@ -652,12 +662,13 @@ function checkJuzCoverage(juzs: ApiJuz[], surahs: LocalSurah[]) {
 
   const anomalyCount = uncoveredAyahs + overlappingAyahs;
   return {
-    expectedAyahs: indexes.totalAyahs,
+    expectedAyahs: expectedAyahCount,
+    localSurahAyahTotal: indexes.totalAyahs,
     uniqueCoveredAyahs,
     uncoveredAyahs,
     overlappingAyahs,
     complete:
-      indexes.totalAyahs === EXPECTED_AYAHS
+      indexes.totalAyahs === expectedAyahCount
       && anomalyCount === 0
       && malformedMappings.length === 0
       && boundaryMismatches.length === 0,
@@ -1306,12 +1317,7 @@ async function main(): Promise<void> {
     && localChecks.surahIdsContinuous
     && localChecks.juzIdsContinuous
     && totalAyahs === EXPECTED_AYAHS;
-  const status =
-    confirmedDifferenceCount > 0
-      ? "FAIL"
-      : allRequiredChecksComplete
-        ? "PASS"
-        : "INCOMPLETE";
+  const status = determineValidationStatus(confirmedDifferenceCount, allRequiredChecksComplete);
 
   const report = {
     environment: "production",
@@ -1342,6 +1348,7 @@ async function main(): Promise<void> {
         pageBoundaries: EXPECTED_PAGES,
       },
       confirmedDifferenceCount,
+      nameFormattingDifferenceCount: chapterComparison.nameFormattingDifferences.length,
       chapterRecordsMatched: chapterComparison.matchingRecords,
       juzRecordsMatched: juzComparison.matchingRecords,
       pageBoundariesMatched: pageComparison.matchingRecords,
@@ -1381,6 +1388,16 @@ async function main(): Promise<void> {
   if (status !== "PASS") process.exitCode = 1;
 }
 
+type ValidationStatus = "PASS" | "FAIL" | "INCOMPLETE";
+
+function determineValidationStatus(
+  confirmedDifferenceCount: number,
+  allRequiredChecksComplete: boolean,
+): ValidationStatus {
+  if (confirmedDifferenceCount > 0) return "FAIL";
+  return allRequiredChecksComplete ? "PASS" : "INCOMPLETE";
+}
+
 function assertLocalTest(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Local test failed: ${message}`);
 }
@@ -1397,7 +1414,15 @@ async function runLocalTests(): Promise<void> {
   const unicodeRange = parseRange(" 2–9 ");
   check(unicodeRange?.startAyah === 2 && unicodeRange.endAyah === 9, "parses a trimmed Unicode-dash range");
   check(parseRange("7")?.endAyah === 7, "parses a single-Ayah range");
-  check(parseRange("1-") === undefined && parseRange(undefined) === undefined, "rejects malformed and missing ranges");
+  check(
+    parseRange("1-") === undefined
+      && parseRange("7-5") === undefined
+      && parseRange("0-7") === undefined
+      && parseRange("") === undefined
+      && parseRange(null) === undefined
+      && parseRange(undefined) === undefined,
+    "rejects malformed, reversed, zero-based, and missing ranges",
+  );
 
   const fixtureSurahs: LocalSurah[] = [
     { id: 1, name: "A", arabic: "A", verses: 2, pageStart: 1, pageEnd: 1, translation: "A" },
@@ -1425,7 +1450,7 @@ async function runLocalTests(): Promise<void> {
     versesCount: juz.verseCount,
     verseMapping: fixtureMappings.get(juz.number) ?? {},
   }));
-  const validCoverage = checkJuzCoverage(fixtureApiJuzs, fixtureSurahs);
+  const validCoverage = checkJuzCoverage(fixtureApiJuzs, fixtureSurahs, 7);
   check(
     validCoverage.complete && validCoverage.uniqueCoveredAyahs === 7,
     "checks all fixture Ayahs are covered by contiguous Juz ranges",
@@ -1433,14 +1458,25 @@ async function runLocalTests(): Promise<void> {
   const malformedCoverage = checkJuzCoverage(
     [{ ...fixtureApiJuzs[0], verseMapping: { "1": "malformed" } }],
     fixtureSurahs,
+    7,
   );
   check(
     !malformedCoverage.complete && malformedCoverage.malformedMappings.length > 0,
     "does not count malformed mappings as valid coverage",
   );
+  const malformedCompare = compareJuzs(
+    [fixtureJuzs[0]],
+    [{ ...fixtureApiJuzs[0], verseMapping: { "1": "malformed" } }],
+    fixtureMappings,
+  );
+  check(
+    malformedCompare.matchingRecords === 0 && malformedCompare.mismatches.length === 1,
+    "does not count failed range parsing as a valid Juz match",
+  );
   const missingCoverage = checkJuzCoverage(
     [{ ...fixtureApiJuzs[0], verseMapping: {} }],
     fixtureSurahs,
+    7,
   );
   check(!missingCoverage.complete && missingCoverage.uncoveredAyahs === 7, "detects missing Juz ranges");
 
@@ -1477,13 +1513,25 @@ async function runLocalTests(): Promise<void> {
     "keeps incomplete page retrieval from passing",
   );
 
-  const [actualSurahs, actualJuzs] = await Promise.all([
+  check(determineValidationStatus(0, true) === "PASS", "returns PASS when complete with zero discrepancies");
+  check(determineValidationStatus(1, true) === "FAIL", "returns FAIL when a discrepancy exists");
+  check(determineValidationStatus(1, false) === "FAIL", "returns FAIL when a confirmed discrepancy exists even if incomplete");
+  check(determineValidationStatus(0, false) === "INCOMPLETE", "returns INCOMPLETE when data is incomplete with zero discrepancies");
+
+  const [actualSurahs, actualJuzs, actualPageStarts] = await Promise.all([
     readJson<LocalSurah[]>("artifacts/mywirdy/src/data/surahs.json"),
     readJson<LocalJuz[]>("artifacts/mywirdy/src/data/juzs.json"),
+    readJson<[number, number][]>("artifacts/mywirdy/src/data/mushaf-pages.json"),
   ]);
-  const actualMappings = deriveLocalJuzMappings(
+  const actualSurahIndexes = buildSurahIndexes(actualSurahs);
+  const actualMappings = deriveLocalJuzMappings(actualJuzs, actualSurahIndexes.surahById);
+  const actualPageRanges = getLocalPageRanges(actualPageStarts, actualSurahIndexes.surahById);
+  const actualLocalChecks = localConsistency(
+    actualSurahs,
     actualJuzs,
-    new Map(actualSurahs.map((surah) => [surah.id, surah])),
+    actualPageStarts,
+    actualPageRanges,
+    actualMappings,
   );
   const actualFirstJuz = actualJuzs.find((juz) => juz.number === 1);
   const actualLastJuz = actualJuzs.find((juz) => juz.number === EXPECTED_JUZS);
@@ -1498,6 +1546,14 @@ async function runLocalTests(): Promise<void> {
   check(
     Boolean(actualLastJuz && lastActualRange?.endAyah === actualLastJuz.endAyah),
     "checks the actual local last Juz boundary",
+  );
+  check(
+    actualLocalChecks.totalAyahs === EXPECTED_AYAHS
+      && actualLocalChecks.juzBoundariesCoverAllAyahs
+      && actualLocalChecks.juzBoundaryMismatches.length === 0
+      && actualLocalChecks.pageBoundariesCoverAllAyahs
+      && actualLocalChecks.pageRangeMismatches.length === 0,
+    "verifies local 114-Surah, 30-Juz, and 604-page coverage totals 6,236 Ayahs",
   );
 
   console.log(JSON.stringify({
