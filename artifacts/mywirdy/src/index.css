@@ -1432,6 +1432,156 @@ textarea:focus-visible {
   line-height: 1.6;
 }
 
+.juz-contemplate-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: #fffaf4;
+  color: var(--orange-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.juz-contemplate-btn:hover {
+  border-color: #eabf9d;
+  background: var(--orange-soft);
+}
+
+.juz-contemplate-btn:focus-visible,
+.tafsir-resource-link:focus-visible {
+  outline: 3px solid var(--orange-strong);
+  outline-offset: 3px;
+}
+
+.tafsir-modal {
+  width: calc(100vw - 28px) !important;
+  max-width: 760px !important;
+  max-height: calc(100dvh - 24px) !important;
+}
+
+.tafsir-surah-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tafsir-surah-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-warm);
+  border-radius: 15px;
+  background: var(--bg-card);
+}
+
+.tafsir-surah-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.tafsir-surah-heading h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--espresso);
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.tafsir-surah-heading h3 span {
+  color: var(--taupe-dark);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.tafsir-surah-arabic {
+  color: var(--espresso);
+  font-family: 'Noto Naskh Arabic', serif;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.tafsir-language-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tafsir-language-option {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #eee4d9;
+  border-radius: 12px;
+  background: #fbf7f0;
+}
+
+.tafsir-language-option h4 {
+  min-height: 2.6em;
+  margin: 0;
+  color: var(--espresso);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tafsir-language-option h4 [lang="ar"] {
+  font-family: 'Noto Naskh Arabic', serif;
+  font-size: 1.05rem;
+}
+
+.tafsir-language-translation {
+  color: var(--taupe);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.tafsir-resource-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: #fff;
+  color: #75451f;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tafsir-resource-link:hover {
+  border-color: #eabf9d;
+  background: #fff9f2;
+}
+
+.tafsir-resource-link svg {
+  flex: 0 0 auto;
+}
+
 .inline-plan-panel {
   margin-top: 20px;
   padding: 26px;
@@ -1999,6 +2149,30 @@ textarea:focus-visible {
   .plan-status {
     margin-left: 2px;
     white-space: normal;
+  }
+
+  .tafsir-modal {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 22px 16px !important;
+    border-radius: 20px !important;
+  }
+
+  .tafsir-surah-card {
+    padding: 11px;
+  }
+
+  .tafsir-language-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .tafsir-language-option {
+    gap: 6px;
+  }
+
+  .tafsir-language-option h4 {
+    min-height: 0;
   }
 }
 

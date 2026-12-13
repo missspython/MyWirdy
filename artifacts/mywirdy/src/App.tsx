@@ -38,6 +38,11 @@ import {
   type DailyPortion,
 } from "@/lib/reading-schedules";
 import {
+  getJuzSurahSegments,
+  getVerifiedTafsirVideo,
+  TAFSIR_LANGUAGES,
+} from "@/lib/tafsir-resources";
+import {
   applySalatReadingChange,
   buildYouTubeTimestampUrl,
   calculateMilestones,
@@ -260,6 +265,7 @@ type ActiveModal =
   | "audio"
   | "rewards"
   | "contemplate"
+  | "tafsir"
   | "settings"
   | "profile";
 type ScheduleChangeStep = "selecting" | "choosing" | "confirming-reset" | null;
@@ -324,6 +330,14 @@ function App() {
     : 0;
   const readingPlanExtraPages = Math.max(0, readingPlanPagesLogged - readingPlanTotalPages);
   const isRemainingPagePlan = data.readingPlan?.remainingPages !== undefined;
+  const isMonthlyJuzSchedule = !data.readingPlan
+    || (data.readingPlan.scheduleId === "monthly-juz" && !isRemainingPagePlan);
+  const dailyTafsirJuzNumber = !data.readingPlan
+    ? suggestedJuz.number
+    : schedulePortion?.day
+      ?? (schedulePhase === "upcoming" && data.readingPlan.scheduleId === "monthly-juz" && !isRemainingPagePlan
+        ? 1
+        : null);
   const isMultiKhatmPlan = data.readingPlan
     ? isRemainingPagePlan
       || readingPlanTotalPages > TOTAL_MUSHAF_PAGES
@@ -378,6 +392,7 @@ function App() {
   })();
   // UI State
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [selectedTafsirJuzNumber, setSelectedTafsirJuzNumber] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isWelcomeScreen, setIsWelcomeScreen] = useState(true);
@@ -458,6 +473,13 @@ function App() {
   const [audioTimestamp, setAudioTimestamp] = useState("");
   const [audioNotes, setAudioNotes] = useState("");
   const [audioError, setAudioError] = useState("");
+  const selectedTafsirJuz = selectedTafsirJuzNumber === null
+    ? null
+    : juzSchedule[selectedTafsirJuzNumber - 1] ?? null;
+  const selectedTafsirSegments = useMemo(
+    () => selectedTafsirJuz ? getJuzSurahSegments(selectedTafsirJuz) : [],
+    [selectedTafsirJuz],
+  );
 
   // Settings modal state
   const [goalStartInput, setGoalStartInput] = useState(data.goalStartDate ?? "");
@@ -649,6 +671,12 @@ function App() {
     } else {
       setToastMessage(`Juz ${juz.number} ticked · You were already past it (Page ${result.resultingPage}).`);
     }
+  };
+
+  const openTafsirForJuz = (juzNumber: number) => {
+    if (!Number.isInteger(juzNumber) || juzNumber < 1 || juzNumber > juzSchedule.length) return;
+    setSelectedTafsirJuzNumber(juzNumber);
+    setActiveModal("tafsir");
   };
 
   const handleLogSuggestedJuz = () => {
@@ -1213,16 +1241,28 @@ function App() {
             </div>
 
             <div className="target-footer">
-              <button
-                type="button"
-                className="pill-btn pill-soft-orange"
-                onClick={() => setActiveModal("contemplate")}
-                data-testid="button-contemplate-juz"
-              >
-                {data.readingPlan && data.readingPlan.scheduleId !== "monthly-juz"
-                  ? "Today's Portion"
-                  : "Contemplate Juz"}
-              </button>
+              {isMonthlyJuzSchedule && dailyTafsirJuzNumber !== null ? (
+                <button
+                  type="button"
+                  className="pill-btn pill-soft-orange"
+                  onClick={() => openTafsirForJuz(dailyTafsirJuzNumber)}
+                  aria-haspopup="dialog"
+                  aria-label={`Contemplate Juz ${dailyTafsirJuzNumber}`}
+                  data-testid="button-contemplate-juz"
+                >
+                  Contemplate this Juz
+                </button>
+              ) : !isMonthlyJuzSchedule ? (
+                <button
+                  type="button"
+                  className="pill-btn pill-soft-orange"
+                  onClick={() => setActiveModal("contemplate")}
+                  aria-haspopup="dialog"
+                  data-testid="button-todays-portion"
+                >
+                  Today&apos;s Portion
+                </button>
+              ) : null}
 
               <div className="target-footer-right">
                 <span className="cycle-label">
@@ -1460,6 +1500,19 @@ function App() {
                     {formatPlanDayDate(planStartDate, portion.day) && (
                       <span className="plan-date">{formatPlanDayDate(planStartDate, portion.day)}</span>
                     )}
+                    {linkedJuz && (
+                      <button
+                        type="button"
+                        className="juz-contemplate-btn"
+                        onClick={() => openTafsirForJuz(linkedJuz.number)}
+                        aria-haspopup="dialog"
+                        aria-label={`Contemplate Juz ${linkedJuz.number}`}
+                        data-testid={`button-contemplate-juz-${linkedJuz.number}`}
+                      >
+                        <BookOpen size={15} aria-hidden="true" />
+                        <span>Contemplate this Juz</span>
+                      </button>
+                    )}
                   </div>
                   <span className={`plan-status${isComplete ? " is-done" : ""}`} aria-label={statusText}>
                     {portion.isRestDay ? "Rest" : isComplete ? "Completed" : isCurrent ? "Today" : `${portion.dailyPageTarget.toLocaleString()} pages`}
@@ -1501,6 +1554,17 @@ function App() {
                     <strong>Juz {juz.number} · {juz.title}</strong>
                     <span>{juz.rangeLabel}</span>
                     {formatPlanDayDate(planStartDate, juz.number) && <span className="plan-date">{formatPlanDayDate(planStartDate, juz.number)}</span>}
+                    <button
+                      type="button"
+                      className="juz-contemplate-btn"
+                      onClick={() => openTafsirForJuz(juz.number)}
+                      aria-haspopup="dialog"
+                      aria-label={`Contemplate Juz ${juz.number}`}
+                      data-testid={`button-contemplate-juz-${juz.number}`}
+                    >
+                      <BookOpen size={15} aria-hidden="true" />
+                      <span>Contemplate this Juz</span>
+                    </button>
                   </div>
                   <span className={`plan-status${isComplete ? " is-done" : ""}`} aria-label={statusText}>
                     {isComplete ? "Completed" : isCurrent ? "Today" : `${juz.verseCount} Ayahs`}
@@ -2176,6 +2240,84 @@ function App() {
                   <span>Log Specific Ayah</span>
                 </button>
               </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={activeModal === "tafsir"} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="j-modal j-modal-wide tafsir-modal" data-testid="dialog-tafsir-resources">
+          {selectedTafsirJuz ? (
+            <>
+              <p className="card-label">JUZ {selectedTafsirJuz.number}</p>
+              <DialogTitle className="j-modal-title">Contemplate this Juz</DialogTitle>
+              <DialogDescription className="j-modal-desc">
+                {selectedTafsirJuz.title} · Ayahs {selectedTafsirJuz.rangeLabel} · {selectedTafsirJuz.verseCount} Ayahs.
+                The videos cover whole Surahs; find your place within each video.
+              </DialogDescription>
+              <div className="tafsir-surah-list" aria-label={`Surahs included in Juz ${selectedTafsirJuz.number}`}>
+                {selectedTafsirSegments.map((segment) => (
+                  <section
+                    className="tafsir-surah-card"
+                    key={segment.surahId}
+                    aria-labelledby={`tafsir-surah-${segment.surahId}`}
+                  >
+                    <div className="tafsir-surah-heading">
+                      <h3 id={`tafsir-surah-${segment.surahId}`}>
+                        {segment.surahId}. {segment.name}
+                        <span> · Ayahs {segment.startAyah}–{segment.endAyah}</span>
+                      </h3>
+                      <span className="tafsir-surah-arabic" lang="ar" dir="rtl">{segment.arabic}</span>
+                    </div>
+                    <div className="tafsir-language-grid">
+                      {TAFSIR_LANGUAGES.map((language) => {
+                        const video = getVerifiedTafsirVideo(language.id, segment.surahId);
+                        return (
+                          <section
+                            className="tafsir-language-option"
+                            key={language.id}
+                            aria-label={`${language.label} Tafsir`}
+                          >
+                            <h4>
+                              {language.id === "en"
+                                ? language.nativeLabel
+                                : (
+                                  <>
+                                    <span lang="ar" dir="rtl">{language.nativeLabel}</span>
+                                    <span className="tafsir-language-translation" dir="ltr"> ({language.label})</span>
+                                  </>
+                                )}
+                            </h4>
+                            <a
+                              className="tafsir-resource-link"
+                              href={video?.url ?? language.playlistUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={
+                                video
+                                  ? `Open verified ${language.label} Tafsir video for Surah ${segment.name} in a new tab`
+                                  : `Open full playlist and find Surah ${segment.name} in ${language.label} in a new tab`
+                              }
+                              data-testid={`link-tafsir-${language.id}-${segment.surahId}`}
+                            >
+                              <span>
+                                {video ? "Open verified video" : "Open full playlist — find this Surah"}
+                              </span>
+                              <ArrowUpRight size={15} aria-hidden="true" />
+                            </a>
+                          </section>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <DialogTitle className="j-modal-title">Contemplate this Juz</DialogTitle>
+              <DialogDescription className="j-modal-desc">
+                The selected Juz could not be found in the current schedule.
+              </DialogDescription>
             </>
           )}
         </DialogContent>
