@@ -3,9 +3,11 @@ import {
   getMushafPage,
   getMushafPageRange,
   getSurah,
+  localDateString,
   PORTION_NAMES,
   SURAHS,
   TOTAL_MUSHAF_PAGES,
+  type ReadingPlanSelection,
 } from "./wirdy-data";
 
 export type ScheduleId =
@@ -566,6 +568,155 @@ export function buildCustomSchedule(config: CustomScheduleConfig): ReadingSchedu
     restDayCount,
     portions,
   };
+}
+
+/** Build the schedule selected in onboarding from its persisted configuration. */
+export function buildReadingSchedulePlan(
+  selection: ReadingPlanSelection,
+): ReadingSchedulePlan {
+  switch (selection.scheduleId) {
+    case "29-day-surah":
+      return build29DaySurahSchedule(selection.startDate);
+    case "monthly-juz":
+      return buildMonthlyJuzSchedule(selection.startDate);
+    case "7-day-quran":
+      return build7DayQuranSchedule(selection.startDate);
+    case "custom":
+      return buildCustomSchedule({
+        durationDays: selection.durationDays,
+        completions: selection.completions,
+        startDate: selection.startDate,
+      });
+  }
+}
+
+/**
+ * Build just one day's portion from a selected plan without allocating every day.
+ * This keeps the dashboard responsive for long custom schedules while preserving the
+ * exact same formulas as buildCustomSchedule.
+ */
+export function getReadingPlanPortion(
+  selection: ReadingPlanSelection,
+  day: number,
+): DailyPortion | null {
+  if (!Number.isInteger(day) || day < 1 || day > selection.durationDays) return null;
+
+  if (selection.scheduleId === "29-day-surah") {
+    return build29DaySurahSchedule(selection.startDate).portions[day - 1] ?? null;
+  }
+  if (selection.scheduleId === "monthly-juz") {
+    return buildMonthlyJuzSchedule(selection.startDate).portions[day - 1] ?? null;
+  }
+  if (selection.scheduleId === "7-day-quran") {
+    return build7DayQuranSchedule(selection.startDate).portions[day - 1] ?? null;
+  }
+
+  const totalTargetPages = TOTAL_MUSHAF_PAGES * selection.completions;
+  const previousCumulative = Math.floor(((day - 1) * totalTargetPages) / selection.durationDays);
+  const nextCumulative = Math.floor((day * totalTargetPages) / selection.durationDays);
+  const dailyPageTarget = nextCumulative - previousCumulative;
+  if (dailyPageTarget === 0) {
+    return {
+      day,
+      title: `Day ${day} · Rest Day`,
+      description: "No pages scheduled today. Review earlier reading or rest.",
+      isRestDay: true,
+      startSurahId: null,
+      startAyah: null,
+      endSurahId: null,
+      endAyah: null,
+      rangeLabel: "Rest day (0 pages)",
+      physicalStartPage: null,
+      physicalEndPage: null,
+      physicalPagesTouched: 0,
+      targetStartPage: null,
+      targetEndPage: null,
+      cumulativeStartPage: null,
+      cumulativeEndPage: null,
+      khatmNumber: null,
+      crossesKhatmBoundary: false,
+      dailyPageTarget: 0,
+      salahAllocations: [0, 0, 0, 0, 0],
+    };
+  }
+
+  const cumulativeStartPage = previousCumulative + 1;
+  const cumulativeEndPage = nextCumulative;
+  const targetStartPage = cumulativeToMushafPage(cumulativeStartPage);
+  const targetEndPage = cumulativeToMushafPage(cumulativeEndPage);
+  const startKhatm = cumulativeToKhatmNumber(cumulativeStartPage);
+  const endKhatm = cumulativeToKhatmNumber(cumulativeEndPage);
+  const crossesKhatmBoundary = endKhatm > startKhatm;
+  const startRange = getMushafPageRange(targetStartPage);
+  const endRange = getMushafPageRange(targetEndPage);
+  const rangeLabel = formatAyahRangeLabel(
+    startRange.startSurahId,
+    startRange.startAyah,
+    endRange.endSurahId,
+    endRange.endAyah,
+  );
+  const khatmPrefix =
+    selection.completions > 1
+      ? crossesKhatmBoundary
+        ? `Khatm ${startKhatm}–${endKhatm} · `
+        : `Khatm ${startKhatm} · `
+      : "";
+  const pageSpanText =
+    dailyPageTarget === 1
+      ? `Page ${targetStartPage}`
+      : `Pages ${targetStartPage}–${targetEndPage}`;
+
+  return {
+    day,
+    title: `${khatmPrefix}${pageSpanText}`,
+    description: `${dailyPageTarget} ${dailyPageTarget === 1 ? "page" : "pages"} · ${rangeLabel}`,
+    isRestDay: false,
+    startSurahId: startRange.startSurahId,
+    startAyah: startRange.startAyah,
+    endSurahId: endRange.endSurahId,
+    endAyah: endRange.endAyah,
+    rangeLabel,
+    physicalStartPage: targetStartPage,
+    physicalEndPage: targetEndPage,
+    physicalPagesTouched: dailyPageTarget,
+    targetStartPage,
+    targetEndPage,
+    cumulativeStartPage,
+    cumulativeEndPage,
+    khatmNumber: startKhatm,
+    crossesKhatmBoundary,
+    dailyPageTarget,
+    salahAllocations: distributeDailyPagesAcrossSalah(dailyPageTarget),
+  };
+}
+
+/**
+ * Return the selected plan's 1-based active day, or null before its start and after
+ * its duration. ISO local-date strings are converted to UTC day ordinals to avoid
+ * daylight-saving changes shifting a reading day.
+ */
+export function getReadingPlanDayNumber(
+  selection: ReadingPlanSelection,
+  date = localDateString(),
+): number | null {
+  const toDayNumber = (value: string): number | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split("-").map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (
+      parsed.getUTCFullYear() !== year
+      || parsed.getUTCMonth() !== month - 1
+      || parsed.getUTCDate() !== day
+    ) return null;
+    return Math.floor(parsed.getTime() / 86_400_000);
+  };
+
+  const start = toDayNumber(selection.startDate);
+  const current = toDayNumber(date);
+  if (start === null || current === null) return null;
+
+  const day = current - start + 1;
+  return day >= 1 && day <= selection.durationDays ? day : null;
 }
 
 /**

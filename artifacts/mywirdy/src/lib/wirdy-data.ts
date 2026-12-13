@@ -391,6 +391,107 @@ export function getLatestReadingEntry(entries: ReadingEntry[]): ReadingEntry | u
   return [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
+/**
+ * Count actual pages logged through the five-Salah tracker since the selected plan began.
+ * Duplicate salatKey entries in an imported backup count once, using the largest recorded
+ * value, so duplicate records cannot inflate plan progress.
+ */
+export function getReadingPlanPagesLogged(
+  data: Pick<WirdyData, "readingEntries" | "readingPlan">,
+): number {
+  if (!data.readingPlan) return 0;
+  const pagesBySalatKey = new Map<string, number>();
+
+  for (const entry of data.readingEntries) {
+    if (
+      !entry.salatKey
+      || entry.date < data.readingPlan.startDate
+      || !Number.isInteger(entry.pagesLogged)
+      || (entry.pagesLogged ?? 0) < 0
+    ) continue;
+    pagesBySalatKey.set(
+      entry.salatKey,
+      Math.max(pagesBySalatKey.get(entry.salatKey) ?? 0, entry.pagesLogged ?? 0),
+    );
+  }
+
+  return [...pagesBySalatKey.values()].reduce((sum, pages) => sum + pages, 0);
+}
+
+function getPlanPagesBeforeSalatEntry(
+  entries: ReadingEntry[],
+  planStartDate: string,
+  date: string,
+  portionIndex: number,
+): number {
+  const pagesBySalatKey = new Map<string, { date: string; index: number; pages: number }>();
+
+  for (const entry of entries) {
+    if (!entry.salatKey || entry.date < planStartDate) continue;
+    const [keyDate, rawIndex] = entry.salatKey.split(":");
+    const index = Number(rawIndex);
+    if (
+      keyDate !== entry.date
+      || !Number.isInteger(index)
+      || index < 0
+      || index >= PORTION_NAMES.length
+    ) continue;
+
+    const previous = pagesBySalatKey.get(entry.salatKey);
+    const pages = Number.isInteger(entry.pagesLogged) && (entry.pagesLogged ?? -1) >= 0
+      ? entry.pagesLogged ?? 0
+      : 0;
+    pagesBySalatKey.set(entry.salatKey, {
+      date: entry.date,
+      index,
+      pages: Math.max(previous?.pages ?? 0, pages),
+    });
+  }
+
+  return [...pagesBySalatKey.values()].reduce((sum, event) => {
+    const occursBefore = event.date < date
+      || (event.date === date && event.index < portionIndex);
+    return sum + (occursBefore ? event.pages : 0);
+  }, 0);
+}
+
+function getPlanStartingPage(entries: ReadingEntry[], planStartDate: string): number {
+  const firstPlanSalat = entries
+    .flatMap((entry) => {
+      if (!entry.salatKey || entry.date < planStartDate) return [];
+      const [keyDate, rawIndex] = entry.salatKey.split(":");
+      const index = Number(rawIndex);
+      if (
+        keyDate !== entry.date
+        || !Number.isInteger(index)
+        || index < 0
+        || index >= PORTION_NAMES.length
+        || !Number.isInteger(entry.pagesLogged)
+        || (entry.pagesLogged ?? -1) < 0
+      ) return [];
+      return [{ entry, index }];
+    })
+    .sort((a, b) => a.entry.date.localeCompare(b.entry.date) || a.index - b.index)[0];
+
+  if (firstPlanSalat) {
+    const endPage = getEntryPage(firstPlanSalat.entry);
+    const startPage = endPage - (firstPlanSalat.entry.pagesLogged ?? 0);
+    const normalizedStart = ((startPage % TOTAL_MUSHAF_PAGES) + TOTAL_MUSHAF_PAGES)
+      % TOTAL_MUSHAF_PAGES;
+    const latestBeforePlan = getLatestReadingEntry(
+      entries.filter((entry) => entry.date < planStartDate),
+    );
+    return normalizedStart === 0 && latestBeforePlan && getEntryPage(latestBeforePlan) === TOTAL_MUSHAF_PAGES
+      ? TOTAL_MUSHAF_PAGES
+      : normalizedStart;
+  }
+
+  const latestBeforePlan = getLatestReadingEntry(
+    entries.filter((entry) => entry.date < planStartDate),
+  );
+  return latestBeforePlan ? getEntryPage(latestBeforePlan) : 0;
+}
+
 export function applySalatReadingChange(
   current: WirdyData,
   date: string,
@@ -400,6 +501,11 @@ export function applySalatReadingChange(
   defaultTargets: number[],
 ): { nextData: WirdyData; resultingPage: number; actualPages: number } {
   const clampedRequested = Math.min(TOTAL_MUSHAF_PAGES, Math.max(0, Math.floor(requestedPages)));
+  const wrapsKhatms = (current.readingPlan?.completions ?? 1) > 1;
+  const pageAfterReading = (startPage: number, pages: number) =>
+    (((startPage + pages - 1) % TOTAL_MUSHAF_PAGES) + TOTAL_MUSHAF_PAGES)
+      % TOTAL_MUSHAF_PAGES
+      + 1;
   const currentChecks = current.portionChecks[date] ?? [false, false, false, false, false];
   const currentPagesArr = current.portionPages?.[date]
     ? [...current.portionPages[date]]
@@ -425,7 +531,9 @@ export function applySalatReadingChange(
         // Stop shifting once we hit an explicit manual bookmark or another date
         break;
       }
-      const shiftedPage = Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, getEntryPage(entry) + delta));
+      const shiftedPage = wrapsKhatms
+        ? pageAfterReading(getEntryPage(entry), delta)
+        : Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, getEntryPage(entry) + delta));
       const range = getMushafPageRange(shiftedPage);
       updated[i] = {
         ...entry,
@@ -472,9 +580,26 @@ export function applySalatReadingChange(
       const prevLogged = existing.pagesLogged ?? currentPagesArr[portionIndex] ?? 0;
       const existingPage = getEntryPage(existing);
       const basePage = Math.max(0, existingPage - prevLogged);
-      const nextPage = Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, basePage + clampedRequested));
-      const actualPages = Math.max(1, nextPage - basePage);
-      const delta = nextPage - existingPage;
+      const planPagesBefore = wrapsKhatms && current.readingPlan
+        ? getPlanPagesBeforeSalatEntry(
+            current.readingEntries,
+            current.readingPlan.startDate,
+            date,
+            portionIndex,
+          )
+        : 0;
+      const planStartingPage = wrapsKhatms && current.readingPlan
+        ? getPlanStartingPage(current.readingEntries, current.readingPlan.startDate)
+        : 0;
+      const nextPage = wrapsKhatms
+        ? pageAfterReading(planStartingPage, planPagesBefore + clampedRequested)
+        : Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, basePage + clampedRequested));
+      const actualPages = wrapsKhatms
+        ? clampedRequested
+        : Math.max(1, nextPage - basePage);
+      const delta = wrapsKhatms
+        ? clampedRequested - prevLogged
+        : nextPage - existingPage;
       const range = getMushafPageRange(nextPage);
 
       let nextEntries = shiftSubsequentSalatEntries(current.readingEntries, entryIdx, delta);
@@ -506,8 +631,12 @@ export function applySalatReadingChange(
   // Case 3: Newly ticking a prayer
   const latest = getLatestReadingEntry(current.readingEntries);
   const startPage = latest ? getEntryPage(latest) : 0;
-  const targetPage = Math.min(TOTAL_MUSHAF_PAGES, startPage + clampedRequested);
-  const actualPages = Math.max(0, targetPage - startPage);
+  const targetPage = wrapsKhatms
+    ? pageAfterReading(startPage, clampedRequested)
+    : Math.min(TOTAL_MUSHAF_PAGES, startPage + clampedRequested);
+  const actualPages = wrapsKhatms
+    ? clampedRequested
+    : Math.max(0, targetPage - startPage);
 
   if (targetPage < 1 || actualPages === 0) {
     return {
