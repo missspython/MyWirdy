@@ -1856,10 +1856,10 @@ function App() {
 
       {/* MODAL 6: SETTINGS & BACKUP */}
       <Dialog open={activeModal === "settings"} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="j-modal" data-testid="dialog-settings">
+        <DialogContent className="j-modal" aria-modal="true" data-testid="dialog-settings">
           <DialogTitle className="j-modal-title">Settings & Backup</DialogTitle>
           <DialogDescription className="j-modal-desc">
-            Customize your daily prayer page targets and back up your local journal data.
+            Change your reading schedule, customize daily prayer targets, and back up your local journal data.
           </DialogDescription>
 
           <form className="j-form" onSubmit={handleSaveSettings}>
