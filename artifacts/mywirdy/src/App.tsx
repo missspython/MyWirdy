@@ -840,6 +840,10 @@ function App() {
     setPendingScheduleSelection(null);
     setScheduleFlowNotice("");
   };
+  const handleGoToWelcomeScreen = () => {
+    closeScheduleChangeFlow();
+    setIsWelcomeScreen(true);
+  };
 
   const initialScheduleSelection: ReadingPlanSelection = data.readingPlan
     ? {
@@ -966,15 +970,22 @@ function App() {
       {/* Slim Horizontal Header */}
       <header className="journal-header">
         <div className="journal-container header-row">
-          <div className="brand-lockup">
+          <button
+            type="button"
+            className="brand-lockup brand-home-button"
+            onClick={handleGoToWelcomeScreen}
+            aria-label="Go to Choose Your Path"
+            title="Go to home screen"
+            data-testid="button-home"
+          >
             <span className="brand-square" aria-hidden="true">
               <BookOpen size={20} strokeWidth={2} />
             </span>
-            <div className="brand-names">
+            <span className="brand-names">
               <span className="brand-title">MyWirdy</span>
               <span className="brand-tagline">PERSONAL QURAN JOURNAL</span>
-            </div>
-          </div>
+            </span>
+          </button>
 
           <div className="header-actions">
             <button

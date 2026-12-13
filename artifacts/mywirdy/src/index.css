@@ -130,6 +130,22 @@ textarea:focus-visible {
   gap: 14px;
 }
 
+.brand-home-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-home-button:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--orange);
+  outline-offset: 5px;
+}
+
 .brand-square {
   display: inline-grid;
   width: 40px;
