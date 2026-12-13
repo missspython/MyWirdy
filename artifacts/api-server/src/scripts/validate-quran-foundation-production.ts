@@ -1,5 +1,5 @@
 import { createServerClient } from "@quranjs/api/server";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +14,8 @@ const PAGE_LOOKUP_CONCURRENCY = 3;
 const PAGE_LOOKUP_MAX_ATTEMPTS = 4;
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const MAX_RETRY_AFTER_MS = 5 * 60 * 1_000;
+const PAGE_AUDIT_ARTIFACT_PATH =
+  "artifacts/api-server/reports/quran-foundation-production-mushaf-1-qcf-v2-page-boundaries.json";
 
 type LocalSurah = {
   id: number;
@@ -1086,6 +1088,138 @@ function auditPageRetrieval(results: PageLookupResult[]): PageRetrievalAudit {
   };
 }
 
+async function savePageBoundaryAudit(
+  results: PageLookupResult[],
+  surahs: LocalSurah[],
+  localPageStarts: [number, number][],
+): Promise<Record<string, unknown>> {
+  const retrieval = auditPageRetrieval(results);
+  const boundaries: PageBoundary[] = results
+    .filter((result): result is Extract<PageLookupResult, { ok: true }> => result.ok)
+    .map(({ pageNumber, firstVerseKey, lastVerseKey }) => ({
+      pageNumber,
+      firstVerseKey,
+      lastVerseKey,
+    }));
+  const coverage = checkPageCoverage(boundaries, surahs, EXPECTED_PAGES);
+  const expectedAyahCount = surahs.reduce((total, surah) => total + surah.verses, 0);
+  const complete =
+    retrieval.complete
+    && boundaries.length === EXPECTED_PAGES
+    && boundaries[0]?.firstVerseKey === "1:1"
+    && boundaries.at(-1)?.lastVerseKey === "114:6"
+    && coverage.complete
+    && coverage.uniqueCoveredAyahs === EXPECTED_AYAHS
+    && coverage.uncoveredAyahs === 0
+    && coverage.overlappingAyahs === 0
+    && expectedAyahCount === EXPECTED_AYAHS;
+
+  if (!complete) {
+    return {
+      saved: false,
+      errorType: "IncompleteOrInvalidPageBoundaryDataset",
+      requested: EXPECTED_PAGES,
+      returned: boundaries.length,
+      retrievalComplete: retrieval.complete,
+      coverageComplete: coverage.complete,
+      uniqueCoveredAyahs: coverage.uniqueCoveredAyahs,
+    };
+  }
+
+  const qcfV2PageStarts = boundaries.map(({ firstVerseKey }) => {
+    const [surahId, ayah] = firstVerseKey.split(":").map(Number);
+    return [surahId, ayah] as [number, number];
+  });
+  const changedPageStarts = qcfV2PageStarts.flatMap((qcfV2, index) => {
+    const local = localPageStarts[index];
+    return local[0] === qcfV2[0] && local[1] === qcfV2[1]
+      ? []
+      : [{ pageNumber: index + 1, local, qcfV2 }];
+  });
+  const unchangedPageStarts = EXPECTED_PAGES - changedPageStarts.length;
+  const surahPageRangeChanges = surahs.flatMap((surah) => {
+    const pageStart = getLocalPageNumber(surah.id, 1, qcfV2PageStarts);
+    const pageEnd = getLocalPageNumber(surah.id, surah.verses, qcfV2PageStarts);
+    return surah.pageStart === pageStart && surah.pageEnd === pageEnd
+      ? []
+      : [{
+          surahId: surah.id,
+          name: surah.name,
+          local: { pageStart: surah.pageStart, pageEnd: surah.pageEnd },
+          qcfV2: { pageStart, pageEnd },
+        }];
+  });
+
+  const artifact = {
+    source: {
+      provider: "Quran Foundation Content API",
+      environment: "production",
+      apiVersion: 4,
+      endpoint: `${PRODUCTION_GATEWAY_URL}/content/api/v4/pages/lookup`,
+      mushafId: MADINAH_MUSHAF_ID,
+      mushafName: "QCF V2",
+      edition: "Modern Madinah Mushaf",
+      responseFields: ["first_verse_key", "last_verse_key"],
+    },
+    retrievedAt: new Date().toISOString(),
+    pageCount: EXPECTED_PAGES,
+    ayahCount: EXPECTED_AYAHS,
+    validation: {
+      uniquePages: retrieval.complete,
+      pageNumbersAreComplete: retrieval.complete,
+      firstPageStartsAt: boundaries[0].firstVerseKey,
+      lastPageEndsAt: boundaries.at(-1)!.lastVerseKey,
+      allVerseKeysValid: coverage.boundaryErrors.length === 0,
+      ayahCoverageComplete: coverage.complete,
+      uniqueCoveredAyahs: coverage.uniqueCoveredAyahs,
+      uncoveredAyahs: coverage.uncoveredAyahs,
+      overlappingAyahs: coverage.overlappingAyahs,
+      boundaryErrors: coverage.boundaryErrors,
+      continuityErrors: coverage.continuityErrors,
+    },
+    comparisonWithLocalPageStarts: {
+      changedEntries: changedPageStarts.length,
+      unchangedEntries: unchangedPageStarts,
+      totalEntries: EXPECTED_PAGES,
+      countsSumToTotal: changedPageStarts.length + unchangedPageStarts === EXPECTED_PAGES,
+      changedPages: changedPageStarts,
+    },
+    surahPageRangeChanges,
+    pageBoundaries: boundaries.map(({ pageNumber, firstVerseKey, lastVerseKey }) => ({
+      page_number: pageNumber,
+      first_verse_key: firstVerseKey,
+      last_verse_key: lastVerseKey,
+    })),
+  };
+
+  const outputPath = path.join(workspaceRoot, PAGE_AUDIT_ARTIFACT_PATH);
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  try {
+    await writeFile(outputPath, `${JSON.stringify(artifact, null, 2)}\n`, {
+      encoding: "utf8",
+      flag: "wx",
+    });
+  } catch (error) {
+    return {
+      saved: false,
+      errorType: error instanceof Error ? error.name : typeof error,
+      path: PAGE_AUDIT_ARTIFACT_PATH,
+    };
+  }
+
+  return {
+    saved: true,
+    path: PAGE_AUDIT_ARTIFACT_PATH,
+    pageRecords: boundaries.length,
+    changedEntries: changedPageStarts.length,
+    unchangedEntries: unchangedPageStarts,
+    totalEntries: EXPECTED_PAGES,
+    changedCountsSumToTotal:
+      changedPageStarts.length + unchangedPageStarts === EXPECTED_PAGES,
+    surahPageRangeChanges: surahPageRangeChanges.length,
+  };
+}
+
 async function requestProductionPageToken(
   clientId: string,
   clientSecret: string,
@@ -1395,6 +1529,15 @@ async function main(): Promise<void> {
         : { juzs: juzResult.error }),
       ...(tokenResult.ok ? {} : { pageLookupAuthentication: tokenResult.error }),
     },
+    ...(process.argv.includes("--save-page-audit")
+      ? {
+          pageBoundaryAuditArtifact: await savePageBoundaryAudit(
+            pageResults,
+            localSurahs,
+            localPageStarts,
+          ),
+        }
+      : {}),
   };
 
   console.log(JSON.stringify(report, null, 2));
