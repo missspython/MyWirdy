@@ -4,9 +4,16 @@ import { MAX_READING_PLAN_DAYS, SCHEDULE_OPTIONS } from "../lib/reading-schedule
 import { TOTAL_MUSHAF_PAGES, type ReadingPlanSelection } from "../lib/wirdy-data";
 import "./reading-plan-onboarding.css";
 
+export type ResumeSavedSummary = {
+  surahAyah?: string;
+  physicalPage?: number;
+  scheduleName?: string;
+};
+
 type Props = {
   onComplete(selection: ReadingPlanSelection): void;
   initialSelection?: Pick<ReadingPlanSelection, "scheduleId" | "scheduleType" | "durationDays" | "completions" | "startDate">;
+  resumeSummary?: ResumeSavedSummary;
   onCancel?: () => void;
   onResume?: () => void;
   returningUser?: boolean;
@@ -28,6 +35,7 @@ function isPositiveWholeNumber(value: string) {
 export function ReadingPlanOnboarding({
   onComplete,
   initialSelection,
+  resumeSummary,
   onCancel,
   onResume,
   returningUser = false,
@@ -149,13 +157,18 @@ export function ReadingPlanOnboarding({
             <h1 id="rpo-title">
               {changeMode ? <>Choose a New{" "}<br />Path</> : <>Choose{" "}<br />Your Path</>}
             </h1>
-            <p className="rpo-subtitle">
-              {changeMode
-                ? "Select a new schedule, then choose how to handle your existing reading records."
-                : returningUser
-                  ? "Welcome back. Resume where you left off, or choose a different schedule."
-                  : "Select a reading schedule to begin your journey through the Quran."}
-            </p>
+            {!changeMode ? (
+              <div className="rpo-value-block" data-testid="welcome-value-statement">
+                <h2 className="rpo-value-heading">Build a steady Quran reading rhythm.</h2>
+                <p className="rpo-subtitle">
+                  Choose a reading plan, track your progress across the five Salah, and keep your place in your Quran journey.
+                </p>
+              </div>
+            ) : (
+              <p className="rpo-subtitle">
+                Select a new schedule, then choose how to handle your existing reading records.
+              </p>
+            )}
             <div className="rpo-intro-rule" />
             <div className="rpo-personal-note">
               <Sparkles size={15} strokeWidth={1.8} aria-hidden="true" />
@@ -182,6 +195,30 @@ export function ReadingPlanOnboarding({
                   </span>
                   <ArrowRight size={18} aria-hidden="true" />
                 </button>
+                {resumeSummary && (resumeSummary.surahAyah || resumeSummary.physicalPage || resumeSummary.scheduleName) && (
+                  <dl className="rpo-resume-details" data-testid="resume-saved-details">
+                    {resumeSummary.surahAyah && (
+                      <div className="rpo-resume-detail">
+                        <dt>Position</dt>
+                        <dd data-testid="resume-detail-surah-ayah">{resumeSummary.surahAyah}</dd>
+                      </div>
+                    )}
+                    {resumeSummary.physicalPage && (
+                      <div className="rpo-resume-detail">
+                        <dt>Mushaf page</dt>
+                        <dd data-testid="resume-detail-page">
+                          Page {resumeSummary.physicalPage} of {TOTAL_MUSHAF_PAGES}
+                        </dd>
+                      </div>
+                    )}
+                    {resumeSummary.scheduleName && (
+                      <div className="rpo-resume-detail">
+                        <dt>Schedule</dt>
+                        <dd data-testid="resume-detail-schedule">{resumeSummary.scheduleName}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
                 <p className="rpo-resume-divider">Or choose a different schedule</p>
               </div>
             )}
@@ -370,9 +407,14 @@ export function ReadingPlanOnboarding({
           </form>
         </div>
         <footer className="rpo-footer">
-          <span className="rpo-footer-line" />
-          <span>Your journey begins with a single page.</span>
-          <span className="rpo-footer-line" />
+          <div className="rpo-footer-quote">
+            <span className="rpo-footer-line" />
+            <span>Your journey begins with a single page.</span>
+            <span className="rpo-footer-line" />
+          </div>
+          <p className="rpo-privacy-note" data-testid="text-privacy-note">
+            Your reading progress is saved on this device. You can export a backup anytime in Settings.
+          </p>
         </footer>
       </div>
     </main>

@@ -865,6 +865,11 @@ function App() {
         completions: data.readingPlan.completions,
       }
     : undefined;
+  const returningResumeSummary = {
+    surahAyah: lastEntry ? `${getSurah(lastEntry.surahId).name} ${lastEntry.ayah}` : undefined,
+    physicalPage: lastEntry && currentPage > 0 ? currentPage : undefined,
+    scheduleName: data.readingPlan ? scheduleOption?.name : undefined,
+  };
   const handleReturningScheduleSelection = (selection: ReadingPlanSelection) => {
     const currentPlan = data.readingPlan;
     if (
@@ -948,6 +953,7 @@ function App() {
       <ReadingPlanOnboarding
         returningUser
         initialSelection={returningScheduleSelection}
+        resumeSummary={returningResumeSummary}
         onResume={() => setIsWelcomeScreen(false)}
         onComplete={handleReturningScheduleSelection}
       />
