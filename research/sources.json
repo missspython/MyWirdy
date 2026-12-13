@@ -1,0 +1,101 @@
+{
+  "capturedAt": "2026-12-13",
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Brief Explanation of the Qur’an | English",
+      "url": "https://www.youtube.com/playlist?list=PLuxqtPtKYJfACFsrlRCzvWYycaoczMKGc",
+      "tier": "Tier 2 platform metadata; primary for displayed playlist metadata",
+      "evidence": "research/sources/youtube-playlist-metadata.json",
+      "supports": "114 episodes shown; exact first 100 titles, IDs, order, and date."
+    },
+    {
+      "id": "S2",
+      "title": "المختصر في تفسير القرآن الكريم | مرئي",
+      "url": "https://www.youtube.com/playlist?list=PLofjBfpgjcQzLuJiLyNTLzbAq9zYFr9FW",
+      "tier": "Tier 2 platform metadata; primary for displayed playlist metadata",
+      "evidence": "research/sources/youtube-playlist-metadata.json",
+      "supports": "114 videos shown; exact first 100 titles, IDs, order, and date."
+    },
+    {
+      "id": "S3",
+      "title": "المختصر في تفسير القرآن الكريم بلغة الإشارة",
+      "url": "https://www.youtube.com/playlist?list=PLofjBfpgjcQxcM8eMrsiNUFjip13cfCin",
+      "tier": "Tier 2 platform metadata; primary for displayed playlist metadata",
+      "evidence": "research/sources/youtube-playlist-metadata.json",
+      "supports": "114 videos shown; exact first 100 titles, IDs, order, and date."
+    },
+    {
+      "id": "S4",
+      "title": "Quran Tafsir in English, Surah by Surah — Read & Heard | Al-Mukhtasar",
+      "url": "https://mokhtasrmedia.com/english/",
+      "tier": "Tier 3 first-party project page",
+      "evidence": "research/sources/mokhtasrmedia-english.md",
+      "supports": "Publisher context, written-permission statement, temporary channel notice, separate 71-video catalog; not target playlist completeness."
+    },
+    {
+      "id": "S5",
+      "title": "حول المختصر - المختصر في التفسير",
+      "url": "https://mokhtasr.com/",
+      "tier": "Tier 3 first-party project page",
+      "evidence": "research/sources/mokhtasr-official-project.md",
+      "supports": "Project identity and formats; not target playlist completeness."
+    },
+    {
+      "id": "S6",
+      "title": "Al-Mukhtasar audio-series RSS",
+      "url": "https://anchor.fm/s/10a3af13c/podcast/rss",
+      "tier": "Tier 3 publisher/distribution feed",
+      "evidence": "research/sources/anchor-al-mukhtasar-rss.md",
+      "supports": "Separate 114-episode audio series and publisher metadata; not the target videos."
+    },
+    {
+      "id": "S7",
+      "title": "Al-Mukhtasar audio-series episode index",
+      "url": "https://www.mypodcastdata.com/podcast/show/al-mukhtasar-brief-explanation-of-the-q-dr-lmkhtsr-llnshr-wltwzyaa-rfSdN5Ok/episodes",
+      "tier": "Tier 3 third-party index",
+      "evidence": "research/sources/mypodcastdata-episodes.md",
+      "supports": "Related audio title/number conventions only."
+    },
+    {
+      "id": "S8",
+      "title": "Interactive Al-Mukhtasar Tafsir index",
+      "url": "https://read.tafsir.one/almukhtasar",
+      "tier": "Tier 3 reference/index site",
+      "evidence": "research/sources/read-tafsir-one-surah-index.md",
+      "supports": "Surah index context only; not playlist metadata."
+    },
+    {
+      "id": "S9",
+      "title": "Sign-Language Tafsir of Quran Meanings | Kunuz",
+      "url": "https://kunuz.net/en/apps/kfgqpc-sign-language-tafsir",
+      "tier": "Tier 3 directory",
+      "evidence": "research/sources/kunuz-sign-language-tafsir.md",
+      "supports": "Distinguishes another sign-language Tafsir project; not the target playlist."
+    },
+    {
+      "id": "S10",
+      "title": "REST Resource: playlists | YouTube Data API",
+      "url": "https://developers.google.com/youtube/data/reference/rest/v3/playlists",
+      "tier": "Tier 2 official platform documentation",
+      "evidence": "Search-result reference only",
+      "supports": "General playlist metadata/API semantics; not target playlist contents."
+    },
+    {
+      "id": "S11",
+      "title": "Al-Mukhtasar audio series on Apple Podcasts",
+      "url": "https://podcasts.apple.com/us/podcast/al-mukhtasar-brief-explanation-of-the-quran-audio-series/id1845074221",
+      "tier": "Tier 2 platform listing",
+      "evidence": "Search-result reference only",
+      "supports": "Related audio-series listing only."
+    },
+    {
+      "id": "S12",
+      "title": "Al-Mukhtasar publication listing | Tafsir Center",
+      "url": "https://tafsir.net/publications/13394",
+      "tier": "Tier 2 specialist institutional listing",
+      "evidence": "Search-result reference only",
+      "supports": "Work identity context only."
+    }
+  ]
+}

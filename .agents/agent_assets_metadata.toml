@@ -14,3 +14,59 @@ mtime_ms = 1797187617337
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/57d9ab82-e910-4ff4-9986-1eb332802d28/804e2801-eb62-4bad-8630-2af5535e5c23"
 storage_version_token = "1797187621642825"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "WPLq26dGnqoTQl0tWvj30"
+uri = "file://research/tafsir-playlist-report.html"
+type = "html"
+title = "MyWirdy Tafsir Playlist Research"
+description = "Source-cited coverage report with all 30 local Juz boundaries, captured links, matching notes, and the 14-per-playlist extraction limit."
+logical_id = "efc2fb6b-ad18-4e00-8701-536a7dde77fc"
+content_hash = "sha256:a027da3efe42f2e86c65d6984d3f9c79f50c7b27330c3daf1843a2acad062609"
+size = 204003
+mtime_ms = 1797188220133
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/efc2fb6b-ad18-4e00-8701-536a7dde77fc/d6679848-c941-47ff-a3ae-e69a3e41c777"
+storage_version_token = "1797188264695211"
+content_type = "text/html"
+
+[[outputs]]
+id = "aTfP_DIRIPaZBunEdu7T9"
+uri = "file://research/playlist-entries.csv"
+type = "table"
+title = "Captured Playlist Entries"
+description = "300 captured entries in original playlist order, with exact titles, video IDs, URLs, and Surah match status."
+logical_id = "15f9ae19-8eff-4719-8a75-b1979d9778c1"
+content_hash = "sha256:a276fb56356aacc3e54c039e49e27f5d570903c833b198b765c8652fd2668e53"
+size = 114407
+mtime_ms = 1797188220121
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/15f9ae19-8eff-4719-8a75-b1979d9778c1/59a21875-edcb-4ad3-bcb2-c037e8601d0b"
+storage_version_token = "1797188265063130"
+content_type = "text/csv"
+
+[[outputs]]
+id = "WtGt2ySWRlK6h4PzHbRNW"
+uri = "file://research/juz-surah-playlist-map.csv"
+type = "table"
+title = "30-Juz Tafsir Link Map"
+description = "135 inclusive Surah portions across the 30 Juz, with available language links and unresolved statuses."
+logical_id = "9927ac66-65b1-4d79-930d-052a7c201347"
+content_hash = "sha256:456e62ccb4a64c8c83c627583ab8db069acaa54f8a994d437ef12fdfd354dba2"
+size = 66330
+mtime_ms = 1797188220121
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/9927ac66-65b1-4d79-930d-052a7c201347/b73a8272-6557-4b3f-980b-a85e83516031"
+storage_version_token = "1797188265426988"
+content_type = "text/csv"
+
+[[outputs]]
+id = "q4iS3xrJ5QBy5VBBlhFlm"
+uri = "file://research/surah-resource-matrix.csv"
+type = "table"
+title = "Surah Resource Coverage Matrix"
+description = "All 114 local Surahs with the verified captured links or explicit not-retrieved status for each language."
+logical_id = "805eff29-5d95-47ad-a0ed-982e171eec05"
+content_hash = "sha256:1a1e6768451aeb4d964a43df809c0ab90111fe3478fec4a837559252f64a3358"
+size = 55154
+mtime_ms = 1797188220125
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/805eff29-5d95-47ad-a0ed-982e171eec05/4563b106-7dbb-4b98-bb4c-338a1ed1311c"
+storage_version_token = "1797188265859704"
+content_type = "text/csv"
