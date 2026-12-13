@@ -510,6 +510,13 @@ textarea:focus-visible {
   color: var(--orange-text);
 }
 
+.salat-pgs-count.is-rest-day {
+  color: var(--taupe);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
 /* Suggested Reading Target Card */
 .target-card {
   display: flex;

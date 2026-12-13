@@ -281,6 +281,7 @@ function App() {
   const readingPlanPagesLogged = getReadingPlanPagesLogged(data);
   const readingPlanTotalPages = data.readingPlan ? TOTAL_MUSHAF_PAGES * data.readingPlan.completions : 0;
   const readingPlanExtraPages = Math.max(0, readingPlanPagesLogged - readingPlanTotalPages);
+  const isMultiKhatmPlan = (data.readingPlan?.completions ?? 1) > 1;
   const salatSessionMaxPages = (data.readingPlan?.completions ?? 1) > 1
     ? Number.MAX_SAFE_INTEGER
     : TOTAL_MUSHAF_PAGES;
@@ -304,12 +305,17 @@ function App() {
     ? SCHEDULE_OPTIONS.find((option) => option.id === data.readingPlan?.scheduleId)
     : undefined;
   const suggestedTargetTitle = data.readingPlan
-    ? schedulePortion?.title ?? scheduleOption?.name ?? "Reading schedule"
+    ? isMultiKhatmPlan
+      ? `${data.readingPlan.completions} Khatms · ${readingPlanTotalPages.toLocaleString()} total pages`
+      : schedulePortion?.title ?? scheduleOption?.name ?? "Reading schedule"
     : `Juz ${suggestedJuz.number}`;
   const suggestedTargetRange = (() => {
     if (!data.readingPlan) return suggestedJuz.rangeLabel;
+    if (schedulePortion?.isRestDay) {
+      return "Rest day · no pages scheduled; optional reading is welcome.";
+    }
     if (schedulePortion) {
-      return `Ayahs ${schedulePortion.rangeLabel} · ${formatPortionPageDetails(schedulePortion)}`;
+      return `Today's portion: Ayahs ${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(schedulePortion)}`;
     }
     return schedulePhase === "upcoming"
       ? `Begins ${formatDate(data.readingPlan.startDate)}`
@@ -645,8 +651,9 @@ function App() {
     );
   }, [progress.surahs, search]);
 
-  const progressDisplayPercent =
-    totalPagePercentage === 0
+  const progressDisplayPercent = isMultiKhatmPlan
+    ? `${totalPagePercentage.toFixed(1)}%`
+    : totalPagePercentage === 0
       ? "0%"
       : totalPagePercentage < 1
         ? `${totalPagePercentage.toFixed(1)}%`
@@ -739,22 +746,28 @@ function App() {
         <section className="row-stats" aria-label="Quran progress summary">
           {/* Card 1: Total Quran Progress */}
           <article className="j-card stat-card">
-            <p className="card-label">TOTAL QURAN PROGRESS</p>
+            <p className="card-label">
+              {isMultiKhatmPlan ? "CURRENT MUSHAF CYCLE" : "TOTAL QURAN PROGRESS"}
+            </p>
             <div className="stat-big-number" data-testid="text-total-progress">
               {progressDisplayPercent}
             </div>
             <div
               className="thin-track"
               role="progressbar"
-              aria-label="Total Quran progress"
-              aria-valuenow={Math.round(totalPagePercentage)}
+              aria-label={isMultiKhatmPlan ? "Current Mushaf cycle progress" : "Total Quran progress"}
+              aria-valuenow={isMultiKhatmPlan
+                ? Number(totalPagePercentage.toFixed(1))
+                : Math.round(totalPagePercentage)}
               aria-valuemin={0}
               aria-valuemax={100}
             >
               <span className="thin-fill" style={{ width: `${totalPagePercentage}%` }} />
             </div>
             <p className="stat-foot" data-testid="text-page-of-604">
-              Page {currentPage} of {TOTAL_MUSHAF_PAGES}
+              {isMultiKhatmPlan
+                ? `Current cycle: Page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
+                : `Page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`}
             </p>
           </article>
 
@@ -773,7 +786,9 @@ function App() {
                   {getSurah(lastEntry.surahId).name} {lastEntry.ayah}
                 </h2>
                 <p className="stat-foot" data-testid="text-current-page">
-                  Page {currentPage}
+                  {isMultiKhatmPlan
+                    ? `Physical Mushaf page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
+                    : `Page ${currentPage}`}
                 </p>
               </>
             ) : (
@@ -781,19 +796,27 @@ function App() {
                 <h2 className="location-serif location-empty" data-testid="text-current-location">
                   No position logged
                 </h2>
-                <p className="stat-foot" data-testid="text-current-page">Page 0</p>
+                <p className="stat-foot" data-testid="text-current-page">
+                  {isMultiKhatmPlan
+                    ? `Physical Mushaf page 0 of ${TOTAL_MUSHAF_PAGES}`
+                    : "Page 0"}
+                </p>
               </>
             )}
           </article>
 
           {/* Card 3: Remaining Tally */}
           <article className="j-card stat-card">
-            <p className="card-label">REMAINING TALLY</p>
+            <p className="card-label">
+              {isMultiKhatmPlan ? "CURRENT CYCLE REMAINING" : "REMAINING TALLY"}
+            </p>
             <div className="tally-row">
               <span className="stat-big-number" data-testid="text-remaining-pages">
                 {remainingTotalPages}
               </span>
-              <span className="tally-sub">PAGES LEFT TOTAL</span>
+              <span className="tally-sub">
+                {isMultiKhatmPlan ? "PAGES LEFT IN CYCLE" : "PAGES LEFT TOTAL"}
+              </span>
             </div>
             <div className="pill-action-row">
               <button
@@ -824,7 +847,7 @@ function App() {
             <div className="card-label-row">
               <p className="card-label">DAILY SALAT READING LOG</p>
               <span className="salat-sync-note">
-                {todayTarget} PGS {data.readingPlan ? "SUGGESTED TODAY" : "DAILY TARGET"}
+                {todayTarget.toLocaleString()} PGS {data.readingPlan ? "SUGGESTED TODAY" : "DAILY TARGET"}
               </span>
             </div>
             <div className="salat-columns" role="group" aria-label="Daily Salat reading pages">
@@ -832,7 +855,8 @@ function App() {
                 const isDone = Boolean(todayChecks[index]);
                 const targetPgs = portionTargets[index];
                 const pagesCount = todayPortionPages[index] ?? targetPgs;
-                const hasZeroPageLog = !isDone && pagesCount === 0;
+                const isRestDay = Boolean(schedulePortion?.isRestDay);
+                const hasZeroTarget = !isDone && targetPgs === 0 && !isRestDay;
                 const slug = name.toLowerCase();
                 return (
                   <div className="salat-col" key={name}>
@@ -847,10 +871,20 @@ function App() {
                     >
                       {isDone ? <Check size={18} strokeWidth={2.2} /> : <Plus size={18} strokeWidth={2} />}
                     </button>
-                    <span className={`salat-pgs-count${isDone || hasZeroPageLog ? " is-done" : ""}`}>
-                      {isDone || hasZeroPageLog
-                        ? `${pagesCount}/${targetPgs} PGS`
-                        : `${targetPgs} PGS`}
+                    <span
+                      className={`salat-pgs-count${isRestDay ? " is-rest-day" : isDone ? " is-done" : ""}`}
+                    >
+                      {isRestDay
+                        ? isDone
+                          ? `${pagesCount} PGS READ`
+                          : "REST DAY"
+                        : isDone
+                          ? targetPgs === 0
+                            ? `${pagesCount} PGS READ`
+                            : `${pagesCount}/${targetPgs} PGS`
+                          : hasZeroTarget
+                            ? "NO TARGET"
+                            : `${targetPgs} PGS`}
                     </span>
                   </div>
                 );
@@ -881,11 +915,16 @@ function App() {
                 {suggestedTargetRange}
               </p>
               {data.readingPlan && (
-                <p className="target-range">
-                  Salah pages logged: {readingPlanPagesLogged.toLocaleString()} / {readingPlanTotalPages.toLocaleString()}
+                <p className="target-range" data-testid="text-reading-plan-progress">
+                  Cumulative plan progress: {readingPlanPagesLogged.toLocaleString()} / {readingPlanTotalPages.toLocaleString()} pages logged through Salah
                   {readingPlanExtraPages > 0
-                    ? ` · ${readingPlanExtraPages.toLocaleString()} beyond this plan`
+                    ? ` · ${readingPlanExtraPages.toLocaleString()} extra beyond plan`
                     : ""}
+                </p>
+              )}
+              {isMultiKhatmPlan && (
+                <p className="target-range" data-testid="text-current-cycle-page">
+                  Current physical cycle: Page {currentPage} of {TOTAL_MUSHAF_PAGES}
                 </p>
               )}
             </div>
@@ -1039,10 +1078,10 @@ function App() {
                 {todayTarget === 0
                   ? "Rest day · no pages assigned; reading is still welcome."
                   : pagesLeftToday === 0
-                    ? `Suggested ${todayTarget} pages completed`
-                    : `${donePagesToday} of ${todayTarget} suggested pages logged`}
+                    ? `Suggested ${todayTarget.toLocaleString()} pages completed`
+                    : `${donePagesToday.toLocaleString()} of ${todayTarget.toLocaleString()} suggested pages logged`}
                 {extraPagesToday > 0
-                  ? ` · ${extraPagesToday} extra pages logged`
+                  ? ` · ${extraPagesToday.toLocaleString()} extra ${extraPagesToday === 1 ? "page" : "pages"} logged`
                   : ""}
               </p>
             </div>
@@ -1580,7 +1619,7 @@ function App() {
           </DialogTitle>
           <DialogDescription className="j-modal-desc">
             {data.readingPlan
-              ? `${data.readingPlan.durationDays} days · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanPagesLogged.toLocaleString()} pages logged through Salah`
+              ? `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanTotalPages.toLocaleString()} total pages · Cumulative plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} pages · Current physical cycle: page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
               : "Complete all 30 Juz of the Quran at a steady daily pace (20 pages per day across 5 prayers)."}
           </DialogDescription>
 
@@ -1602,11 +1641,15 @@ function App() {
                       DAY {portion.day}
                     </span>
                     <div className="plan-row-info">
-                      <strong>{portion.title}</strong>
+                      <strong>
+                        {isMultiKhatmPlan && !portion.isRestDay
+                          ? `${portion.dailyPageTarget.toLocaleString()} pages across ${data.readingPlan?.completions} Khatms`
+                          : portion.title}
+                      </strong>
                       <span>
                         {portion.isRestDay
                           ? "Rest day · 0 pages scheduled"
-                          : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget} suggested pages · ${formatPortionPageDetails(portion)}`}
+                          : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`}
                       </span>
                     </div>
                     <span className={`plan-status${isComplete ? " is-done" : ""}`}>
