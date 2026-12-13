@@ -1,63 +1,49 @@
 # Madinah Mushaf Page Metadata: Sources and Verification
 
-## Metadata file and structure
+## MyWirdy pagination standard
 
-The application's Madinah Mushaf page mapping is stored in
-`artifacts/mywirdy/src/data/mushaf-pages.json`.
+MyWirdy's page mapping uses the **Modern Madinah Mushaf, QCF V2**, corresponding to Quran Foundation Content API Mushaf ID 1. Quran Foundation identifies this as a 604-page Madani layout. Page numbers are 1-based.
 
-The file contains 604 entries. Each entry is a pair
-`[surahNumber, startingAyah]`, and its zero-based array position plus one is
-the Madinah Mushaf page number (1–604). Each pair identifies the first Ayah
-shown on that page.
+The previous bundled mapping followed the **classic 1405H Madinah Mushaf / QCF V1** pagination attributed in the earlier project audit to AlQuran Cloud. QCF V1 and QCF V2 are both 604-page Madinah layouts, but some page breaks differ. They must not be treated as interchangeable.
 
-A page's ending reference is derived from the next page's starting reference:
-the page ends at the immediately preceding Ayah in Quran order. For page 604,
-the ending reference is the final Ayah of the Quran, Surah 114, Ayah 6. This
-rule must handle a next-page start in a new Surah; in that case, the preceding
-page ends at the last Ayah of the previous Surah.
+`artifacts/mywirdy/src/data/mushaf-pages.json` stores 604 `[surahNumber, startingAyah]` pairs. The pair at zero-based array index `i` starts Mushaf page `i + 1`. A page ends immediately before the next page's start in Quran order; page 604 ends at Surah 114, Ayah 6.
 
-## Reported external metadata verification
+`artifacts/mywirdy/src/data/surahs.json` also stores each Surah's inclusive `pageStart` and `pageEnd`. Those values must agree with the page mapping.
 
-The reported audit compared all 604 page-start references in the JSON against
-AlQuran Cloud metadata and found zero mismatches.
+## QCF V2 audit artifact
 
-The reported audit also checked all 6,236 Ayahs across all 114 Surahs against
-their page assignments using Quran.com API v4 and found zero discrepancies.
+The complete Production page-boundary result is retained at:
 
-Tanzil was suggested as a possible verification source but was not accessed
-during the reported audit. It was not part of either comparison above.
+`artifacts/api-server/reports/quran-foundation-production-mushaf-1-qcf-v2-page-boundaries.json`
 
-## Visual verification against the reference PDF
+It contains all 604 page numbers and their `first_verse_key` / `last_verse_key` boundaries, source metadata identifying Production Content API v4 and Mushaf ID 1 / QCF V2, validation results, and the comparison with the pre-migration local page starts. It contains metadata only, not Quran verse text or credentials.
 
-The reference PDF used for the visual audit is
-`references/madinah_mushaf_604_pages.pdf`.
+The artifact records 25 changed page-start pairs and 579 unchanged pairs compared with the previous mapping. The 25 start changes account for 36 changed page ranges: eleven pages kept their own starting Ayah but had a different ending Ayah because the following page's start changed.
 
-- First audit: 119 unique PDF pages were visually inspected.
-- Second audit: the remaining 485 unique PDF pages were visually inspected.
-- Combined result: all 604 unique PDF pages were visually inspected.
-- Reported discrepancies: zero.
-- Pages that could not be confidently verified: zero.
+## Edition investigation and correction of prior audit notes
 
-The comparisons checked the visible first and last Surah/Ayah references on
-each page against the page mapping. The visual audit used the PDF itself as the
-reference and was not inferred solely from external API metadata.
+The previous documentation claimed the old local mapping had zero discrepancies against the 604-page reference PDF. That statement was incorrect: it conflated the old QCF V1 mapping with the QCF V2 edition in `references/madinah_mushaf_604_pages.pdf`.
 
-## Verification limitations
+The Production validation against Mushaf ID 1 found 36 page-range differences in the old mapping. All 36 affected pages were then inspected in the reference PDF; each printed boundary matched QCF V2 / Mushaf ID 1. The differences were edition changes, not gaps or overlaps. Both editions cover all 6,236 Ayahs across 604 pages.
 
-These results record the automated metadata comparisons and visual inspection
-reported for this project. They are not an independent third-party
-certification of the page mapping or of the underlying sources.
+The transition to QCF V2 changed 25 page-start pairs in `mushaf-pages.json` and six Surah `pageEnd` values in `surahs.json` (Surahs 80, 84, 88, 90, 94, and 96). All other page starts and Surah metadata were preserved.
+
+## Post-migration verification
+
+On 2026-12-13, the Production validator completed with **PASS** against Quran Foundation Production Mushaf ID 1:
+
+- Chapters: 114/114 matched.
+- Juz: 30/30 matched.
+- Page boundaries: 604/604 matched; zero mismatches.
+- Local consistency: zero Surah page-range mismatches and zero Juz boundary mismatches.
+- Ayah coverage: all 6,236 Ayahs covered, with no gaps or overlaps in either page or Juz ranges.
+- Verse text requested: no.
+
+This result applies to the data and validator version used for that run; it is not an independent certification by Quran Foundation.
 
 ## Application usage and reference-PDF handling
 
-- Use `mushaf-pages.json` as the application's source for Madinah Mushaf page
-  mapping.
-- Support both lookup directions:
-  - Surah/Ayah → Madinah Mushaf page.
-  - Madinah Mushaf page → starting and ending Surah/Ayah references.
-- Calculate each ending reference from the next page's starting reference,
-  including when that start is in a different Surah. Page 604 ends at Surah
-  114, Ayah 6.
-- Treat `references/madinah_mushaf_604_pages.pdf` as an internal development
-  reference only. Do not include it in the application bundle, expose it
-  through a public URL, or commit it to GitHub.
+- Use `mushaf-pages.json` as the source for Surah/Ayah-to-page and page-to-Surah/Ayah lookups.
+- Derive each page's ending reference from the next page's starting reference, including when that start is in a new Surah.
+- Derive stored reading-entry page numbers from the canonical Surah/Ayah coordinate so older saved page snapshots do not keep the former QCF V1 numbering.
+- Treat `references/madinah_mushaf_604_pages.pdf` as an internal development reference only. Do not include it in the application bundle, expose it through a public URL, or commit it to GitHub.

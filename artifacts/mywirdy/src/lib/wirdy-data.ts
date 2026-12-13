@@ -373,7 +373,7 @@ export function getPortionTargets(
 }
 
 export function getEntryPage(entry: ReadingEntry): number {
-  return entry.page ?? getMushafPage(entry.surahId, entry.ayah);
+  return getMushafPage(entry.surahId, entry.ayah);
 }
 
 export function getLatestReadingEntry(entries: ReadingEntry[]): ReadingEntry | undefined {
