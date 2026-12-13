@@ -4,9 +4,12 @@ import {
   build7DayQuranSchedule,
   buildCustomSchedule,
   buildMonthlyJuzSchedule,
+  buildReadingSchedulePlan,
+  calculateRemainingPagePlan,
   cumulativeToKhatmNumber,
   cumulativeToMushafPage,
   distributeDailyPagesAcrossSalah,
+  getReadingPlanPortion,
   SEVEN_DAY_RAW,
   SURAH_29_DAY_RAW,
   validateReadingSchedule,
@@ -354,7 +357,10 @@ check("7-Day plan preserves all Surah groups and allocates page 106 only to Day 
     plan.portions.map(({ dailyPageTarget }) => dailyPageTarget),
     [106, 101, 74, 85, 79, 72, 87],
   );
-  expectValid(plan);
+  const validation = validateReadingSchedule(plan);
+  assert.equal(validation.valid, true, validation.errors.join("\n"));
+  assert.equal(validation.summary.actualTargetPageSum, 604);
+  assert.equal(validation.summary.expectedTotalPages, 604);
 });
 
 check("Salah allocations always sum exactly, remain balanced, and support rest days", () => {
@@ -394,7 +400,9 @@ check("custom plans cover multiple Khatms and wrap physical pages without losing
     [cumulativeToKhatmNumber(1), cumulativeToKhatmNumber(604), cumulativeToKhatmNumber(605), cumulativeToKhatmNumber(1_208), cumulativeToKhatmNumber(1_209)],
     [1, 1, 2, 2, 3],
   );
-  expectValid(plan);
+  const validation = validateReadingSchedule(plan);
+  assert.equal(validation.valid, true, validation.errors.join("\n"));
+  assert.equal(validation.summary.actualTargetPageSum, 1_208);
 });
 
 check("custom plans evenly distribute zero-page rest days when duration exceeds total pages", () => {
@@ -493,6 +501,103 @@ check("schedule validator reports page-total, duration, Salah, boundary, and res
   assert.ok(validateReadingSchedule(invalidRestDay).errors.some((error) => error.includes("rest day")));
 
   expectValid(valid);
+});
+
+check("remaining-page plans subtract prior progress and continue from the current physical page", () => {
+  const calculation = calculateRemainingPagePlan(1_208, 605, 602);
+  assert.deepEqual(calculation, {
+    targetPages: 1_208,
+    completedPages: 605,
+    remainingPages: 603,
+    startPage: 603,
+  });
+
+  const wrappedProgress = calculateRemainingPagePlan(1_208, 605, 1);
+  assert.equal(wrappedProgress.remainingPages, 603);
+  assert.equal(wrappedProgress.startPage, 2);
+
+  const plan = buildReadingSchedulePlan({
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 7,
+    completions: 2,
+    remainingPages: calculation.remainingPages,
+    startPage: calculation.startPage,
+    completedPagesBeforePlan: calculation.completedPages,
+    segmentId: "remaining-segment",
+    baselineSalatPages: {},
+  });
+  assert.equal(plan.totalTargetPages, 603);
+  assert.equal(plan.portions.reduce((sum, portion) => sum + portion.dailyPageTarget, 0), 603);
+  assert.equal(plan.portions[0].targetStartPage, 603);
+  assert.equal(plan.portions[0].targetEndPage, 84);
+  assert.equal(plan.portions[0].cumulativeStartPage, 606);
+  assert.equal(plan.portions.at(-1)?.cumulativeEndPage, 1_208);
+  assert.ok(plan.portions.every((portion) =>
+    portion.targetStartPage === null || (portion.targetStartPage >= 1 && portion.targetStartPage <= 604),
+  ));
+  assert.ok(plan.portions.every((portion) =>
+    portion.targetEndPage === null || (portion.targetEndPage >= 1 && portion.targetEndPage <= 604),
+  ));
+  const remainingValidation = validateReadingSchedule(plan);
+  assert.equal(remainingValidation.valid, true, remainingValidation.errors.join("\n"));
+  assert.equal(remainingValidation.summary.actualTargetPageSum, 603);
+  assert.equal(remainingValidation.summary.expectedTotalPages, 603);
+});
+
+check("remaining-page plans preserve zero-page rest days and daily Salah totals", () => {
+  const plan = buildReadingSchedulePlan({
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 5,
+    completions: 1,
+    remainingPages: 2,
+    startPage: 603,
+    completedPagesBeforePlan: 602,
+    segmentId: "two-page-segment",
+    baselineSalatPages: {},
+  });
+  assert.equal(plan.restDayCount, 3);
+  assert.equal(plan.portions.filter((portion) => portion.isRestDay).length, 3);
+  assert.deepEqual(getReadingPlanPortion({
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 5,
+    completions: 1,
+    remainingPages: 2,
+    startPage: 603,
+    completedPagesBeforePlan: 602,
+    segmentId: "two-page-segment",
+    baselineSalatPages: {},
+  }, 3)?.salahAllocations, [1, 0, 0, 0, 0]);
+  const restValidation = validateReadingSchedule(plan);
+  assert.equal(restValidation.valid, true, restValidation.errors.join("\n"));
+  assert.equal(restValidation.summary.actualTargetPageSum, 2);
+});
+
+check("a completed target remains complete instead of silently restarting", () => {
+  const complete = calculateRemainingPagePlan(604, 605, 1);
+  assert.equal(complete.remainingPages, 0);
+  assert.equal(complete.completedPages, 605);
+  assert.equal(complete.startPage, 2);
+});
+
+check("remaining-page plans reject durations that exceed the supported bound", () => {
+  expectInvalidInput(() => buildReadingSchedulePlan({
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 10_001,
+    completions: 1,
+    remainingPages: 10,
+    startPage: 1,
+    completedPagesBeforePlan: 0,
+    segmentId: "too-long",
+    baselineSalatPages: {},
+  }));
 });
 
 check("all generated schedule Ayah endpoints are valid local Surah positions", () => {

@@ -4,6 +4,8 @@ import {
   EMPTY_DATA,
   getEntryPage,
   getMushafPageRange,
+  getCumulativeReadingPlanPagesLogged,
+  getBaselineSalatPages,
   getReadingPlanPagesLogged,
   isValidWirdyData,
   type ReadingEntry,
@@ -201,6 +203,62 @@ check("single-Khatm plans keep the existing 604-page terminal behavior", () => {
   assert.equal(result.actualPages, 4);
   assert.equal(getEntryPage(result.nextData.readingEntries[0]), 604);
   assert.equal(getReadingPlanPagesLogged(result.nextData), 4);
+});
+
+check("recalculated plans exclude historical Salah pages and continue from the saved position", () => {
+  const historicalFajr = makeReadingEntry({
+    id: "historical-fajr",
+    page: 602,
+    date: "2026-12-13",
+    salatKey: "2026-12-13:0",
+    pagesLogged: 4,
+    notes: "Original Fajr notes",
+  });
+  const remainingPlan: ReadingPlanSelection = {
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 7,
+    completions: 2,
+    remainingPages: 603,
+    startPage: 603,
+    completedPagesBeforePlan: 605,
+    segmentId: "remaining-plan-segment",
+    baselineSalatPages: getBaselineSalatPages([historicalFajr]),
+  };
+  const data: WirdyData = {
+    ...EMPTY_DATA,
+    readingPlan: remainingPlan,
+    readingEntries: [historicalFajr],
+    portionChecks: { "2026-12-13": [true, false, false, false, false] },
+    portionPages: { "2026-12-13": [4, 0, 0, 0, 0] },
+  };
+
+  assert.equal(getReadingPlanPagesLogged(data), 0);
+  assert.equal(getCumulativeReadingPlanPagesLogged(data), 605);
+
+  const dhuhr = applySalatReadingChange(data, "2026-12-13", 1, true, 2, [0, 0, 0, 0, 0]);
+  assert.equal(getEntryPage(dhuhr.nextData.readingEntries[0]), 604);
+  assert.equal(dhuhr.nextData.readingEntries[0].readingPlanSegmentId, remainingPlan.segmentId);
+  assert.equal(getReadingPlanPagesLogged(dhuhr.nextData), 2);
+  assert.equal(getCumulativeReadingPlanPagesLogged(dhuhr.nextData), 607);
+  assert.equal(dhuhr.nextData.readingEntries[1].notes, "Original Fajr notes");
+  assert.deepEqual(dhuhr.nextData.portionChecks["2026-12-13"], [true, true, false, false, false]);
+  assert.equal(isValidWirdyData(dhuhr.nextData), true);
+
+  const manualPosition = makeReadingEntry({
+    id: "manual-position-after-rebase",
+    page: 100,
+    date: "2026-12-13",
+    notes: "Manual position saved after the plan change",
+  });
+  const afterManualPosition = applySalatReadingChange({
+    ...data,
+    readingEntries: [manualPosition, historicalFajr],
+  }, "2026-12-13", 1, true, 2, [0, 0, 0, 0, 0]);
+  assert.equal(getEntryPage(afterManualPosition.nextData.readingEntries[0]), 102);
+  assert.equal(afterManualPosition.nextData.readingEntries[0].readingPlanSegmentId, remainingPlan.segmentId);
+  assert.equal(getReadingPlanPagesLogged(afterManualPosition.nextData), 2);
 });
 
 console.log(`Reading plan tracker tests passed: ${testsPassed}`);

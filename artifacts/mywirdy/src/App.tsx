@@ -30,10 +30,13 @@ import {
 import ReadingPlanOnboarding from "@/components/ReadingPlanOnboarding";
 import {
   buildReadingSchedulePlan,
+  calculateRemainingPagePlan,
   getReadingPlanDayNumber,
   getReadingPlanPortion,
+  MAX_READING_PLAN_DAYS,
   SCHEDULE_OPTIONS,
   type DailyPortion,
+  type ScheduleId,
 } from "@/lib/reading-schedules";
 import {
   applySalatReadingChange,
@@ -41,6 +44,8 @@ import {
   calculateMilestones,
   EMPTY_DATA,
   formatSecondsToTimestamp,
+  getBaselineSalatPages,
+  getCumulativeReadingPlanPagesLogged,
   getEntryPage,
   getJuzSchedule,
   getMushafPage,
@@ -100,6 +105,34 @@ function readSavedData(): LoadResult {
 }
 
 function formatCumulativePageRange(portion: DailyPortion): string {
+  if (portion.isRemainingPlan) {
+    if (portion.targetStartPage === null || portion.khatmNumber === null) {
+      return "No pages scheduled";
+    }
+    const ranges: string[] = [];
+    let remainingPages = portion.dailyPageTarget;
+    let page = portion.targetStartPage;
+    let khatm = portion.khatmNumber;
+    const pageRange = (first: number, last: number) =>
+      first === last ? `Page ${first}` : `Pages ${first}–${last}`;
+
+    const firstCyclePages = Math.min(remainingPages, TOTAL_MUSHAF_PAGES - page + 1);
+    ranges.push(`Khatm ${khatm}: ${pageRange(page, page + firstCyclePages - 1)}`);
+    remainingPages -= firstCyclePages;
+    khatm += 1;
+
+    const fullCycles = Math.floor(remainingPages / TOTAL_MUSHAF_PAGES);
+    if (fullCycles === 1) {
+      ranges.push(`Khatm ${khatm}: all 604 pages`);
+    } else if (fullCycles > 1) {
+      ranges.push(`Khatms ${khatm}–${khatm + fullCycles - 1}: all 604 pages`);
+    }
+    remainingPages %= TOTAL_MUSHAF_PAGES;
+    if (remainingPages > 0) {
+      ranges.push(`Khatm ${khatm + fullCycles}: ${pageRange(1, remainingPages)}`);
+    }
+    return ranges.join(" · ");
+  }
   if (portion.cumulativeStartPage === null || portion.cumulativeEndPage === null) {
     return "No pages scheduled";
   }
@@ -279,10 +312,17 @@ function App() {
   const todayPortionPages = data.portionPages?.[today] ?? portionTargets;
   const todayTarget = portionTargets.reduce((sum, pages) => sum + pages, 0);
   const readingPlanPagesLogged = getReadingPlanPagesLogged(data);
-  const readingPlanTotalPages = data.readingPlan ? TOTAL_MUSHAF_PAGES * data.readingPlan.completions : 0;
+  const readingPlanTotalPages = data.readingPlan
+    ? data.readingPlan.remainingPages ?? TOTAL_MUSHAF_PAGES * data.readingPlan.completions
+    : 0;
   const readingPlanExtraPages = Math.max(0, readingPlanPagesLogged - readingPlanTotalPages);
-  const isMultiKhatmPlan = (data.readingPlan?.completions ?? 1) > 1;
-  const salatSessionMaxPages = (data.readingPlan?.completions ?? 1) > 1
+  const isRemainingPagePlan = data.readingPlan?.remainingPages !== undefined;
+  const isMultiKhatmPlan = data.readingPlan
+    ? isRemainingPagePlan
+      || readingPlanTotalPages > TOTAL_MUSHAF_PAGES
+      || (data.readingPlan.startPage ?? 1) + readingPlanTotalPages - 1 > TOTAL_MUSHAF_PAGES
+    : false;
+  const salatSessionMaxPages = isMultiKhatmPlan
     ? Number.MAX_SAFE_INTEGER
     : TOTAL_MUSHAF_PAGES;
 
@@ -305,7 +345,9 @@ function App() {
     ? SCHEDULE_OPTIONS.find((option) => option.id === data.readingPlan?.scheduleId)
     : undefined;
   const suggestedTargetTitle = data.readingPlan
-    ? isMultiKhatmPlan
+    ? isRemainingPagePlan
+      ? `Remaining plan · ${readingPlanTotalPages.toLocaleString()} pages`
+      : isMultiKhatmPlan
       ? `${data.readingPlan.completions} Khatms · ${readingPlanTotalPages.toLocaleString()} total pages`
       : schedulePortion?.title ?? scheduleOption?.name ?? "Reading schedule"
     : `Juz ${suggestedJuz.number}`;
@@ -313,6 +355,9 @@ function App() {
     if (!data.readingPlan) return suggestedJuz.rangeLabel;
     if (schedulePortion?.isRestDay) {
       return "Rest day · no pages scheduled; optional reading is welcome.";
+    }
+    if (isRemainingPagePlan && schedulePortion) {
+      return `Page-based portion · ${schedulePortion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(schedulePortion)}`;
     }
     if (schedulePortion) {
       return `Today's portion: Ayahs ${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(schedulePortion)}`;
@@ -361,7 +406,41 @@ function App() {
   // Settings modal state
   const [goalStartInput, setGoalStartInput] = useState(data.goalStartDate ?? "");
   const [targetInputs, setTargetInputs] = useState(data.portionTargets.map(String));
+  const [scheduleChoice, setScheduleChoice] = useState<ScheduleId>(
+    data.readingPlan?.scheduleId ?? "29-day-surah",
+  );
+  const [customPlanDurationInput, setCustomPlanDurationInput] = useState(
+    String(data.readingPlan?.durationDays ?? 30),
+  );
+  const [customPlanCompletionsInput, setCustomPlanCompletionsInput] = useState(
+    String(data.readingPlan?.completions ?? 1),
+  );
   const [settingsNotice, setSettingsNotice] = useState("");
+  const [scheduleChangeNotice, setScheduleChangeNotice] = useState("");
+  const settingsScheduleOption = SCHEDULE_OPTIONS.find((option) => option.id === scheduleChoice);
+  const settingsPlanDurationDays = scheduleChoice === "custom"
+    ? Number(customPlanDurationInput)
+    : settingsScheduleOption?.defaultDurationDays ?? 30;
+  const settingsPlanCompletions = scheduleChoice === "custom"
+    ? Number(customPlanCompletionsInput)
+    : 1;
+  const settingsPlanInputsValid = Number.isSafeInteger(settingsPlanDurationDays)
+    && settingsPlanDurationDays >= 1
+    && settingsPlanDurationDays <= MAX_READING_PLAN_DAYS
+    && Number.isSafeInteger(settingsPlanCompletions)
+    && settingsPlanCompletions >= 1
+    && Number.isSafeInteger(TOTAL_MUSHAF_PAGES * settingsPlanCompletions)
+    && Number.isSafeInteger(TOTAL_MUSHAF_PAGES * settingsPlanCompletions * settingsPlanDurationDays);
+  const settingsPlanTargetPages = settingsPlanInputsValid
+    ? TOTAL_MUSHAF_PAGES * settingsPlanCompletions
+    : 0;
+  const remainingPlanPreview = settingsPlanInputsValid
+    ? calculateRemainingPagePlan(
+        settingsPlanTargetPages,
+        getCumulativeReadingPlanPagesLogged(data),
+        currentPage,
+      )
+    : null;
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -627,6 +706,9 @@ function App() {
       if (ok) {
         setGoalStartInput(parsed.goalStartDate ?? "");
         setTargetInputs(parsed.portionTargets.map(String));
+        setScheduleChoice(parsed.readingPlan?.scheduleId ?? "29-day-surah");
+        setCustomPlanDurationInput(String(parsed.readingPlan?.durationDays ?? 30));
+        setCustomPlanCompletionsInput(String(parsed.readingPlan?.completions ?? 1));
       }
     } catch (err) {
       setSettingsNotice(err instanceof Error ? err.message : "Could not read backup file.");
@@ -641,6 +723,48 @@ function App() {
     setGoalStartInput("");
     setTargetInputs(["4", "4", "4", "4", "4"]);
     setSettingsNotice("Browser data cleared.");
+  };
+
+  const openSettings = () => {
+    setGoalStartInput(data.goalStartDate ?? "");
+    setTargetInputs(data.portionTargets.map(String));
+    setScheduleChoice(data.readingPlan?.scheduleId ?? "29-day-surah");
+    setCustomPlanDurationInput(String(data.readingPlan?.durationDays ?? 30));
+    setCustomPlanCompletionsInput(String(data.readingPlan?.completions ?? 1));
+    setSettingsNotice("");
+    setScheduleChangeNotice("");
+    setActiveModal("settings");
+  };
+
+  const handleRecalculateRemainingPlan = () => {
+    const option = SCHEDULE_OPTIONS.find((schedule) => schedule.id === scheduleChoice);
+    if (!option || !settingsPlanInputsValid || !remainingPlanPreview) {
+      setScheduleChangeNotice("Choose a valid schedule duration and Khatm count.");
+      return;
+    }
+    if (remainingPlanPreview.remainingPages === 0) {
+      setScheduleChangeNotice(
+        `The selected ${settingsPlanCompletions === 1 ? "Khatm" : `${settingsPlanCompletions} Khatms`} is already complete at the current position. No plan was changed.`,
+      );
+      return;
+    }
+
+    const selection: ReadingPlanSelection = {
+      scheduleId: option.id,
+      scheduleType: option.type,
+      startDate: today,
+      durationDays: settingsPlanDurationDays,
+      completions: settingsPlanCompletions,
+      remainingPages: remainingPlanPreview.remainingPages,
+      startPage: remainingPlanPreview.startPage,
+      completedPagesBeforePlan: remainingPlanPreview.completedPages,
+      segmentId: newId(),
+      baselineSalatPages: getBaselineSalatPages(data.readingEntries),
+    };
+    update((current) => ({ ...current, readingPlan: selection }));
+    setScheduleChangeNotice(
+      `Saved ${remainingPlanPreview.remainingPages.toLocaleString()} remaining pages over ${settingsPlanDurationDays} days, starting at physical page ${remainingPlanPreview.startPage}. Existing reading records and bookmarks were kept.`,
+    );
   };
 
   const visibleSurahs = useMemo(() => {
@@ -707,7 +831,7 @@ function App() {
             <button
               type="button"
               className="icon-square-btn"
-              onClick={() => { setSettingsNotice(""); setActiveModal("settings"); }}
+              onClick={openSettings}
               aria-label="Open settings and backup"
               data-testid="button-open-settings"
             >
@@ -916,13 +1040,13 @@ function App() {
               </p>
               {data.readingPlan && (
                 <p className="target-range" data-testid="text-reading-plan-progress">
-                  Cumulative plan progress: {readingPlanPagesLogged.toLocaleString()} / {readingPlanTotalPages.toLocaleString()} pages logged through Salah
+                  {isRemainingPagePlan ? "New-plan progress" : "Cumulative plan progress"}: {readingPlanPagesLogged.toLocaleString()} / {readingPlanTotalPages.toLocaleString()} pages logged through Salah
                   {readingPlanExtraPages > 0
                     ? ` · ${readingPlanExtraPages.toLocaleString()} extra beyond plan`
                     : ""}
                 </p>
               )}
-              {isMultiKhatmPlan && (
+              {(isMultiKhatmPlan || isRemainingPagePlan) && (
                 <p className="target-range" data-testid="text-current-cycle-page">
                   Current physical cycle: Page {currentPage} of {TOTAL_MUSHAF_PAGES}
                 </p>
@@ -1534,7 +1658,9 @@ function App() {
       {/* MODAL 4: CONTEMPLATE JUZ */}
       <Dialog open={activeModal === "contemplate"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal" data-testid="dialog-contemplate">
-          {data.readingPlan && data.readingPlan.scheduleId !== "monthly-juz" ? (
+          {data.readingPlan && (
+            data.readingPlan.scheduleId !== "monthly-juz" || isRemainingPagePlan
+          ) ? (
             <>
               <p className="card-label">
                 {readingPlanDay !== null
@@ -1548,7 +1674,9 @@ function App() {
               </DialogTitle>
               <DialogDescription className="j-modal-desc">
                 {schedulePortion
-                  ? `Ayahs ${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget} suggested pages · ${formatPortionPageDetails(schedulePortion)}`
+                  ? isRemainingPagePlan
+                    ? `Page-based portion · ${schedulePortion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(schedulePortion)}`
+                    : `Ayahs ${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(schedulePortion)}`
                   : schedulePhase === "upcoming"
                     ? `Begins ${formatDate(data.readingPlan.startDate)}`
                     : "The scheduled duration has ended. Your reading history remains available."}
@@ -1619,7 +1747,9 @@ function App() {
           </DialogTitle>
           <DialogDescription className="j-modal-desc">
             {data.readingPlan
-              ? `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanTotalPages.toLocaleString()} total pages · Cumulative plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} pages · Current physical cycle: page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
+              ? isRemainingPagePlan
+                ? `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${readingPlanTotalPages.toLocaleString()} page-based remaining pages · New-plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} · Starts at physical page ${data.readingPlan.startPage}; ${data.readingPlan.completedPagesBeforePlan?.toLocaleString()} pages were already read`
+                : `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanTotalPages.toLocaleString()} total pages · Cumulative plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} pages · Current physical cycle: page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
               : "Complete all 30 Juz of the Quran at a steady daily pace (20 pages per day across 5 prayers)."}
           </DialogDescription>
 
@@ -1627,13 +1757,17 @@ function App() {
             {data.readingPlan && schedulePlanForModal ? (
               schedulePlanForModal.portions.map((portion) => {
                 const isCurrent = portion.day === readingPlanDay;
-                const linkedJuz = data.readingPlan?.scheduleId === "monthly-juz"
+                const linkedJuz = !isRemainingPagePlan && data.readingPlan?.scheduleId === "monthly-juz"
                   ? juzSchedule[portion.day - 1]
                   : undefined;
                 const isTicked = Boolean(linkedJuz && (data.juzCompleted ?? []).includes(linkedJuz.number));
                 const isComplete = isTicked || (
                   portion.cumulativeEndPage !== null
-                  && readingPlanPagesLogged >= portion.cumulativeEndPage
+                  && readingPlanPagesLogged >= (
+                    portion.isRemainingPlan
+                      ? portion.cumulativeEndPage - (data.readingPlan?.completedPagesBeforePlan ?? 0)
+                      : portion.cumulativeEndPage
+                  )
                 );
                 return (
                   <div key={portion.day} className={`plan-row${isCurrent ? " is-current" : ""}`}>
@@ -1642,14 +1776,18 @@ function App() {
                     </span>
                     <div className="plan-row-info">
                       <strong>
-                        {isMultiKhatmPlan && !portion.isRestDay
+                        {portion.isRemainingPlan && !portion.isRestDay
+                          ? `${portion.dailyPageTarget.toLocaleString()} page-based pages`
+                          : isMultiKhatmPlan && !portion.isRestDay
                           ? `${portion.dailyPageTarget.toLocaleString()} pages across ${data.readingPlan?.completions} Khatms`
                           : portion.title}
                       </strong>
                       <span>
                         {portion.isRestDay
                           ? "Rest day · 0 pages scheduled"
-                          : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`}
+                          : portion.isRemainingPlan
+                            ? `Page-based portion · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`
+                            : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`}
                       </span>
                     </div>
                     <span className={`plan-status${isComplete ? " is-done" : ""}`}>
@@ -1759,6 +1897,102 @@ function App() {
               </button>
             </div>
           </form>
+
+          <section className="j-modal-section" data-testid="settings-reading-plan">
+            <p className="card-label">CHANGE READING PLAN</p>
+            <p className="settings-plan-copy">
+              Recalculate only the pages still unread from your current Quran position. This replaces the saved schedule settings, not your journal.
+            </p>
+            <label className="j-field">
+              <span>New schedule</span>
+              <select
+                value={scheduleChoice}
+                onChange={(event) => {
+                  setScheduleChoice(event.target.value as ScheduleId);
+                  setScheduleChangeNotice("");
+                }}
+                data-testid="select-settings-schedule"
+              >
+                {SCHEDULE_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>{option.name}</option>
+                ))}
+              </select>
+            </label>
+            {scheduleChoice === "custom" && (
+              <div className="settings-plan-grid">
+                <label className="j-field">
+                  <span>Duration in days</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={customPlanDurationInput}
+                    onChange={(event) => {
+                      setCustomPlanDurationInput(event.target.value);
+                      setScheduleChangeNotice("");
+                    }}
+                    data-testid="input-settings-plan-duration"
+                  />
+                </label>
+                <label className="j-field">
+                  <span>Total Khatms</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={customPlanCompletionsInput}
+                    onChange={(event) => {
+                      setCustomPlanCompletionsInput(event.target.value);
+                      setScheduleChangeNotice("");
+                    }}
+                    data-testid="input-settings-plan-completions"
+                  />
+                </label>
+              </div>
+            )}
+            {settingsPlanInputsValid && remainingPlanPreview ? (
+              <div className="settings-plan-preview" data-testid="text-settings-plan-preview">
+                <p>
+                  Current position: Page {currentPage} of {TOTAL_MUSHAF_PAGES}. The new plan starts at physical page {remainingPlanPreview.startPage}.
+                </p>
+                <p>
+                  Target: {remainingPlanPreview.targetPages.toLocaleString()} pages · Already read: {remainingPlanPreview.completedPages.toLocaleString()} · Remaining: {remainingPlanPreview.remainingPages.toLocaleString()}.
+                </p>
+                {remainingPlanPreview.remainingPages > 0 ? (
+                  <p>
+                    The new duration distributes only those remaining pages. Its daily portions are page-based; original full-plan Surah/Juz groupings will not be reused.
+                  </p>
+                ) : (
+                  <p role="status">
+                    This selected completion target is already complete at your current position. No new plan will be applied.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="j-error" role="alert">
+                Enter a duration from 1 to {MAX_READING_PLAN_DAYS.toLocaleString()} days and a valid positive Khatm count.
+              </p>
+            )}
+            <p className="settings-plan-preservation">
+              Applying this change keeps all reading history, saved positions, notes, Salah checks and page records, audio bookmarks, and existing progress. Previously logged pages are the baseline, not new progress. No reset or deletion is performed.
+            </p>
+            <div className="j-modal-actions">
+              <button
+                type="button"
+                className="pill-btn pill-primary"
+                onClick={handleRecalculateRemainingPlan}
+                disabled={!settingsPlanInputsValid || !remainingPlanPreview || remainingPlanPreview.remainingPages === 0}
+                data-testid="button-apply-remaining-plan"
+              >
+                <span>Apply Remaining Plan</span>
+              </button>
+            </div>
+            {scheduleChangeNotice && (
+              <p className="j-status" role="status" data-testid="status-schedule-change">
+                {scheduleChangeNotice}
+              </p>
+            )}
+          </section>
 
           <div className="j-modal-section">
             <p className="card-label">LOCAL DATA BACKUP</p>

@@ -125,6 +125,37 @@ check("valid preset and custom reading-plan selections survive backup round trip
   }
 });
 
+check("recalculated remaining plans round-trip without replacing version-1 history", () => {
+  const remainingPlan: ReadingPlanSelection = {
+    scheduleId: "custom",
+    scheduleType: "custom",
+    startDate: "2026-12-13",
+    durationDays: 30,
+    completions: 2,
+    remainingPages: 603,
+    startPage: 63,
+    completedPagesBeforePlan: 605,
+    segmentId: "new-plan-segment",
+    baselineSalatPages: { "2026-12-13:0": 3 },
+  };
+  const selected = {
+    ...structuredClone(legacyData),
+    readingPlan: remainingPlan,
+  };
+  assert.equal(isValidWirdyData(selected), true);
+  assert.deepEqual(selected.readingEntries, legacyData.readingEntries);
+  assert.deepEqual(selected.audioBookmarks, legacyData.audioBookmarks);
+  assert.deepEqual(selected.portionChecks, legacyData.portionChecks);
+  assert.deepEqual(selected.portionPages, legacyData.portionPages);
+  assert.deepEqual(selected.juzCompleted, legacyData.juzCompleted);
+
+  const restored: unknown = JSON.parse(JSON.stringify(selected));
+  assert.equal(isValidWirdyData(restored), true);
+  assert.deepEqual((restored as WirdyData).readingPlan, remainingPlan);
+  assert.deepEqual((restored as WirdyData).readingEntries, legacyData.readingEntries);
+  assert.deepEqual((restored as WirdyData).audioBookmarks, legacyData.audioBookmarks);
+});
+
 check("invalid readingPlan IDs, types, dates, durations, and completion counts are rejected", () => {
   const invalidPlans = [
     withPlan({ scheduleId: "unknown" as ReadingPlanSelection["scheduleId"] }),
@@ -142,6 +173,19 @@ check("invalid readingPlan IDs, types, dates, durations, and completion counts a
   ];
 
   for (const readingPlan of invalidPlans) {
+    assert.equal(isValidWirdyData(savedDataWithPlan(readingPlan)), false);
+  }
+
+  const invalidRemainingPlans = [
+    { ...withPlan(), durationDays: 10_001, remainingPages: 5, startPage: 1, completedPagesBeforePlan: 0, segmentId: "segment", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 0, startPage: 1, completedPagesBeforePlan: 0, segmentId: "segment", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 5, completedPagesBeforePlan: 0, segmentId: "segment", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 5, startPage: 605, completedPagesBeforePlan: 0, segmentId: "segment", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 5, startPage: 1, completedPagesBeforePlan: -1, segmentId: "segment", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 5, startPage: 1, completedPagesBeforePlan: 0, segmentId: "", baselineSalatPages: {} },
+    { ...withPlan(), remainingPages: 5, startPage: 1, completedPagesBeforePlan: 0, segmentId: "segment", baselineSalatPages: { invalid: 2 } },
+  ];
+  for (const readingPlan of invalidRemainingPlans) {
     assert.equal(isValidWirdyData(savedDataWithPlan(readingPlan)), false);
   }
 

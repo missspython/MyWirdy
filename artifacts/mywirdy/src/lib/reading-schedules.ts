@@ -10,6 +10,8 @@ import {
   type ReadingPlanSelection,
 } from "./wirdy-data";
 
+export const MAX_READING_PLAN_DAYS = 10_000;
+
 export type ScheduleId =
   | "29-day-surah"
   | "monthly-juz"
@@ -53,6 +55,8 @@ export type DailyPortion = {
   khatmNumber: number | null;
   /** True when a single day's target finishes one 604-page Khatm and continues into the next. */
   crossesKhatmBoundary: boolean;
+  /** This portion is page-based because the plan was recalculated from a saved position. */
+  isRemainingPlan?: boolean;
   /** Authoritative non-overlapping whole-page target for this day. */
   dailyPageTarget: number;
   /** Suggested whole-page allocation across Fajr, Dhuhr, Asr, Maghrib, and Isha. */
@@ -72,6 +76,10 @@ export type ReadingSchedulePlan = {
   totalTargetPages: number;
   restDayCount: number;
   portions: DailyPortion[];
+  /** Remaining-page-plan metadata; absent from legacy full-Quran schedule definitions. */
+  remainingPages?: number;
+  startPage?: number;
+  completedPagesBeforePlan?: number;
 };
 
 export type ScheduleOptionMetadata = {
@@ -87,6 +95,47 @@ export type CustomScheduleConfig = {
   completions: number;
   startDate?: string | null;
 };
+
+export type RemainingPagePlanCalculation = {
+  targetPages: number;
+  completedPages: number;
+  remainingPages: number;
+  startPage: number;
+};
+
+/** Calculate the unread portion of a chosen completion target without restarting history. */
+export function calculateRemainingPagePlan(
+  targetPages: number,
+  cumulativePagesCompleted: number,
+  currentPhysicalPage: number,
+): RemainingPagePlanCalculation {
+  if (!Number.isSafeInteger(targetPages) || targetPages < 1) {
+    throw new Error(`Target pages must be a positive safe integer; received ${targetPages}.`);
+  }
+  if (!Number.isSafeInteger(cumulativePagesCompleted) || cumulativePagesCompleted < 0) {
+    throw new Error(`Completed pages must be a non-negative safe integer; received ${cumulativePagesCompleted}.`);
+  }
+  if (!Number.isInteger(currentPhysicalPage) || currentPhysicalPage < 0 || currentPhysicalPage > TOTAL_MUSHAF_PAGES) {
+    throw new Error(`Current physical page must be between 0 and ${TOTAL_MUSHAF_PAGES}.`);
+  }
+
+  const completedPages = Math.max(cumulativePagesCompleted, currentPhysicalPage);
+  const positionPage = currentPhysicalPage > 0
+    ? currentPhysicalPage
+    : cumulativePagesCompleted > 0
+      ? ((cumulativePagesCompleted - 1) % TOTAL_MUSHAF_PAGES) + 1
+      : 0;
+  const startPage = positionPage === 0 || positionPage === TOTAL_MUSHAF_PAGES
+    ? 1
+    : positionPage + 1;
+
+  return {
+    targetPages,
+    completedPages,
+    remainingPages: Math.max(0, targetPages - completedPages),
+    startPage,
+  };
+}
 
 export type ScheduleValidationSummary = {
   scheduleId: ScheduleId;
@@ -573,10 +622,163 @@ export function buildCustomSchedule(config: CustomScheduleConfig): ReadingSchedu
   };
 }
 
+function remainingPageAtOffset(startPage: number, offset: number): number {
+  return ((startPage - 1 + offset) % TOTAL_MUSHAF_PAGES) + 1;
+}
+
+function buildRemainingPagePortion(
+  selection: ReadingPlanSelection,
+  day: number,
+): DailyPortion | null {
+  if (
+    !Number.isInteger(day)
+    || day < 1
+    || day > selection.durationDays
+    || selection.remainingPages === undefined
+    || selection.startPage === undefined
+    || selection.completedPagesBeforePlan === undefined
+  ) return null;
+
+  const previousCumulative = Math.floor(((day - 1) * selection.remainingPages) / selection.durationDays);
+  const nextCumulative = Math.floor((day * selection.remainingPages) / selection.durationDays);
+  const dailyPageTarget = nextCumulative - previousCumulative;
+  if (dailyPageTarget === 0) {
+    return {
+      day,
+      title: `Day ${day} · Rest Day`,
+      description: "No remaining pages are assigned today.",
+      isRestDay: true,
+      startSurahId: null,
+      startAyah: null,
+      endSurahId: null,
+      endAyah: null,
+      rangeLabel: "Rest day (0 pages)",
+      physicalStartPage: null,
+      physicalEndPage: null,
+      physicalPagesTouched: 0,
+      targetStartPage: null,
+      targetEndPage: null,
+      cumulativeStartPage: null,
+      cumulativeEndPage: null,
+      khatmNumber: null,
+      crossesKhatmBoundary: false,
+      isRemainingPlan: true,
+      dailyPageTarget: 0,
+      salahAllocations: [0, 0, 0, 0, 0],
+    };
+  }
+
+  const targetStartPage = remainingPageAtOffset(selection.startPage, previousCumulative);
+  const targetEndPage = remainingPageAtOffset(selection.startPage, nextCumulative - 1);
+  const startRange = getMushafPageRange(targetStartPage);
+  const endRange = getMushafPageRange(targetEndPage);
+  const cumulativeStartPage = selection.completedPagesBeforePlan + previousCumulative + 1;
+  const cumulativeEndPage = selection.completedPagesBeforePlan + nextCumulative;
+  const khatmNumber = Math.floor((cumulativeStartPage - 1) / TOTAL_MUSHAF_PAGES) + 1;
+  const endKhatmNumber = Math.floor((cumulativeEndPage - 1) / TOTAL_MUSHAF_PAGES) + 1;
+  const physicalStartCycle = Math.floor((selection.startPage - 1 + previousCumulative) / TOTAL_MUSHAF_PAGES);
+  const physicalEndCycle = Math.floor((selection.startPage - 1 + nextCumulative - 1) / TOTAL_MUSHAF_PAGES);
+  const crossesKhatmBoundary = physicalEndCycle > physicalStartCycle || endKhatmNumber > khatmNumber;
+  const rangeLabel = formatAyahRangeLabel(
+    startRange.startSurahId,
+    startRange.startAyah,
+    endRange.endSurahId,
+    endRange.endAyah,
+  );
+
+  return {
+    day,
+    title: `Day ${day} · ${dailyPageTarget.toLocaleString()} page-based target`,
+    description: `${dailyPageTarget.toLocaleString()} suggested pages · ${rangeLabel}`,
+    isRestDay: false,
+    startSurahId: startRange.startSurahId,
+    startAyah: startRange.startAyah,
+    endSurahId: endRange.endSurahId,
+    endAyah: endRange.endAyah,
+    rangeLabel,
+    physicalStartPage: targetStartPage,
+    physicalEndPage: targetEndPage,
+    physicalPagesTouched: Math.min(dailyPageTarget, TOTAL_MUSHAF_PAGES),
+    targetStartPage,
+    targetEndPage,
+    cumulativeStartPage,
+    cumulativeEndPage,
+    khatmNumber,
+    crossesKhatmBoundary,
+    isRemainingPlan: true,
+    dailyPageTarget,
+    salahAllocations: distributeDailyPagesAcrossSalah(dailyPageTarget),
+  };
+}
+
+/** Build a page-based plan for only the unread pages after a saved shared position. */
+export function buildRemainingPageSchedule(
+  selection: ReadingPlanSelection,
+): ReadingSchedulePlan {
+  const {
+    remainingPages,
+    startPage,
+    completedPagesBeforePlan,
+  } = selection;
+  if (
+    !Number.isSafeInteger(selection.durationDays)
+    || selection.durationDays < 1
+    || selection.durationDays > MAX_READING_PLAN_DAYS
+  ) {
+    throw new Error(`Remaining-plan durationDays must be between 1 and ${MAX_READING_PLAN_DAYS}; received ${selection.durationDays}.`);
+  }
+  if (typeof remainingPages !== "number" || !Number.isSafeInteger(remainingPages) || remainingPages < 1) {
+    throw new Error(`Remaining-plan pages must be a positive safe integer; received ${remainingPages}.`);
+  }
+  if (
+    typeof startPage !== "number"
+    || !Number.isInteger(startPage)
+    || startPage < 1
+    || startPage > TOTAL_MUSHAF_PAGES
+  ) {
+    throw new Error(`Remaining-plan startPage must be between 1 and ${TOTAL_MUSHAF_PAGES}.`);
+  }
+  if (
+    typeof completedPagesBeforePlan !== "number"
+    || !Number.isSafeInteger(completedPagesBeforePlan)
+    || completedPagesBeforePlan < 0
+  ) {
+    throw new Error(`completedPagesBeforePlan must be a non-negative safe integer; received ${completedPagesBeforePlan}.`);
+  }
+  if (!Number.isSafeInteger(remainingPages * selection.durationDays)) {
+    throw new Error("Remaining-plan page calculations exceed JavaScript's safe integer range.");
+  }
+
+  const portions = Array.from({ length: selection.durationDays }, (_, index) =>
+    buildRemainingPagePortion(selection, index + 1),
+  ).filter((portion): portion is DailyPortion => portion !== null);
+  const option = SCHEDULE_OPTIONS.find((item) => item.id === selection.scheduleId);
+  const restDayCount = portions.filter((portion) => portion.isRestDay).length;
+
+  return {
+    id: selection.scheduleId,
+    name: option?.name ?? "Reading schedule",
+    description: `Page-based remaining plan: ${remainingPages.toLocaleString()} pages over ${selection.durationDays} ${selection.durationDays === 1 ? "day" : "days"}.`,
+    type: selection.scheduleType,
+    durationDays: selection.durationDays,
+    startDate: selection.startDate,
+    completions: selection.completions,
+    totalTargetPages: remainingPages,
+    restDayCount,
+    portions,
+    remainingPages,
+    startPage,
+    completedPagesBeforePlan,
+  };
+}
+
 /** Build the schedule selected in onboarding from its persisted configuration. */
 export function buildReadingSchedulePlan(
   selection: ReadingPlanSelection,
 ): ReadingSchedulePlan {
+  if (selection.remainingPages !== undefined) {
+    return buildRemainingPageSchedule(selection);
+  }
   switch (selection.scheduleId) {
     case "29-day-surah":
       return build29DaySurahSchedule(selection.startDate);
@@ -603,6 +805,9 @@ export function getReadingPlanPortion(
   day: number,
 ): DailyPortion | null {
   if (!Number.isInteger(day) || day < 1 || day > selection.durationDays) return null;
+  if (selection.remainingPages !== undefined) {
+    return buildRemainingPagePortion(selection, day);
+  }
 
   if (selection.scheduleId === "29-day-surah") {
     return build29DaySurahSchedule(selection.startDate).portions[day - 1] ?? null;
@@ -733,6 +938,8 @@ export function getReadingPlanDayNumber(
 export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const isRemainingPlan = plan.remainingPages !== undefined;
+  const completedPagesBeforePlan = plan.completedPagesBeforePlan ?? 0;
 
   if (!Number.isSafeInteger(plan.durationDays) || plan.durationDays < 1) {
     errors.push(`Invalid durationDays: ${plan.durationDays}.`);
@@ -741,7 +948,20 @@ export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleVali
     errors.push(`Invalid completions: ${plan.completions}.`);
   }
 
-  const expectedTotalPages = TOTAL_MUSHAF_PAGES * plan.completions;
+  const expectedTotalPages = isRemainingPlan
+    ? plan.remainingPages ?? 0
+    : TOTAL_MUSHAF_PAGES * plan.completions;
+  if (isRemainingPlan) {
+    if (!Number.isSafeInteger(plan.remainingPages) || (plan.remainingPages ?? 0) < 1) {
+      errors.push(`Invalid remainingPages: ${plan.remainingPages}.`);
+    }
+    if (!Number.isInteger(plan.startPage) || (plan.startPage ?? 0) < 1 || (plan.startPage ?? 605) > TOTAL_MUSHAF_PAGES) {
+      errors.push(`Invalid remaining-plan startPage: ${plan.startPage}.`);
+    }
+    if (!Number.isSafeInteger(completedPagesBeforePlan) || completedPagesBeforePlan < 0) {
+      errors.push(`Invalid completedPagesBeforePlan: ${completedPagesBeforePlan}.`);
+    }
+  }
   if (
     Number.isSafeInteger(plan.durationDays)
     && Number.isSafeInteger(plan.completions)
@@ -765,7 +985,8 @@ export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleVali
   let readingDays = 0;
   let restDays = 0;
   let sharedBoundaryCount = 0;
-  let prevCumulativeEnd = 0;
+  let prevCumulativeEnd = completedPagesBeforePlan;
+  let allocatedPageCount = 0;
   let minDailyTarget = Number.POSITIVE_INFINITY;
   let maxDailyTarget = 0;
 
@@ -891,14 +1112,21 @@ export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleVali
           `Day ${p.day} cumulative page span (${cumulativeSpan}) does not equal dailyPageTarget (${p.dailyPageTarget}).`,
         );
       }
-      if (p.targetStartPage !== cumulativeToMushafPage(p.cumulativeStartPage)) {
+      const expectedPhysicalStart = isRemainingPlan && plan.startPage !== undefined
+        ? remainingPageAtOffset(plan.startPage, allocatedPageCount)
+        : cumulativeToMushafPage(p.cumulativeStartPage);
+      const expectedPhysicalEnd = isRemainingPlan && plan.startPage !== undefined
+        ? remainingPageAtOffset(plan.startPage, allocatedPageCount + p.dailyPageTarget - 1)
+        : cumulativeToMushafPage(p.cumulativeEndPage);
+      if (p.targetStartPage !== expectedPhysicalStart) {
         errors.push(`Day ${p.day} targetStartPage does not match cumulativeStartPage.`);
       }
-      if (p.targetEndPage !== cumulativeToMushafPage(p.cumulativeEndPage)) {
+      if (p.targetEndPage !== expectedPhysicalEnd) {
         errors.push(`Day ${p.day} targetEndPage does not match cumulativeEndPage.`);
       }
       prevCumulativeEnd = p.cumulativeEndPage;
     }
+    allocatedPageCount += p.dailyPageTarget;
   }
 
   if (actualTargetPageSum !== expectedTotalPages) {
@@ -906,9 +1134,9 @@ export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleVali
       `Sum of dailyPageTarget (${actualTargetPageSum}) does not equal expectedTotalPages (${expectedTotalPages}).`,
     );
   }
-  if (prevCumulativeEnd !== expectedTotalPages) {
+  if (prevCumulativeEnd !== completedPagesBeforePlan + expectedTotalPages) {
     errors.push(
-      `Final cumulative page (${prevCumulativeEnd}) does not reach expectedTotalPages (${expectedTotalPages}).`,
+      `Final cumulative page (${prevCumulativeEnd}) does not reach expected cumulative page ${completedPagesBeforePlan + expectedTotalPages}.`,
     );
   }
   if (restDays !== plan.restDayCount) {

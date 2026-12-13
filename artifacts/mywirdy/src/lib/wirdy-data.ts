@@ -174,6 +174,8 @@ export type ReadingEntry = {
   date: string;
   notes: string;
   salatKey?: string;
+  /** Segment identity lets recalculated plans count only new Salah entries. */
+  readingPlanSegmentId?: string;
   juzNumber?: number;
   pagesLogged?: number;
   youtubeUrl?: string;
@@ -199,6 +201,16 @@ export type ReadingPlanSelection = {
   startDate: string;
   durationDays: number;
   completions: number;
+  /** Present only for a page-based plan recalculated from the current position. */
+  remainingPages?: number;
+  /** First physical Mushaf page to read for the recalculated segment (1–604). */
+  startPage?: number;
+  /** Cumulative pages read before the recalculated segment began. */
+  completedPagesBeforePlan?: number;
+  /** Isolates new Salah progress from existing version-1 history. */
+  segmentId?: string;
+  /** Existing Salah pages by slot, used to exclude historical reading from new progress. */
+  baselineSalatPages?: Record<string, number>;
 };
 
 export type WirdyData = {
@@ -391,46 +403,15 @@ export function getLatestReadingEntry(entries: ReadingEntry[]): ReadingEntry | u
   return [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
-/**
- * Count actual pages logged through the five-Salah tracker since the selected plan began.
- * Duplicate salatKey entries in an imported backup count once, using the largest recorded
- * value, so duplicate records cannot inflate plan progress.
- */
-export function getReadingPlanPagesLogged(
-  data: Pick<WirdyData, "readingEntries" | "readingPlan">,
-): number {
-  if (!data.readingPlan) return 0;
-  const pagesBySalatKey = new Map<string, number>();
+type PlanSalatContribution = { date: string; index: number; pages: number };
 
-  for (const entry of data.readingEntries) {
-    if (
-      !entry.salatKey
-      || entry.date < data.readingPlan.startDate
-      || !Number.isSafeInteger(entry.pagesLogged)
-      || (entry.pagesLogged ?? 0) < 0
-    ) continue;
-    pagesBySalatKey.set(
-      entry.salatKey,
-      Math.max(pagesBySalatKey.get(entry.salatKey) ?? 0, entry.pagesLogged ?? 0),
-    );
-  }
-
-  return [...pagesBySalatKey.values()].reduce(
-    (sum, pages) => Math.min(Number.MAX_SAFE_INTEGER, sum + pages),
-    0,
-  );
-}
-
-function getPlanPagesBeforeSalatEntry(
+function getPlanSalatContributions(
   entries: ReadingEntry[],
-  planStartDate: string,
-  date: string,
-  portionIndex: number,
-): number {
-  const pagesBySalatKey = new Map<string, { date: string; index: number; pages: number }>();
-
+  plan: ReadingPlanSelection,
+): Map<string, PlanSalatContribution> {
+  const pagesBySalatKey = new Map<string, PlanSalatContribution>();
   for (const entry of entries) {
-    if (!entry.salatKey || entry.date < planStartDate) continue;
+    if (!entry.salatKey || entry.date < plan.startDate) continue;
     const [keyDate, rawIndex] = entry.salatKey.split(":");
     const index = Number(rawIndex);
     if (
@@ -440,25 +421,98 @@ function getPlanPagesBeforeSalatEntry(
       || index >= PORTION_NAMES.length
     ) continue;
 
-    const previous = pagesBySalatKey.get(entry.salatKey);
-    const pages = Number.isSafeInteger(entry.pagesLogged) && (entry.pagesLogged ?? -1) >= 0
+    const currentPages = Number.isSafeInteger(entry.pagesLogged) && (entry.pagesLogged ?? -1) >= 0
       ? entry.pagesLogged ?? 0
       : 0;
+    const previous = pagesBySalatKey.get(entry.salatKey);
+    const maxPages = Math.max(previous?.pages ?? 0, currentPages);
+    let countedPages = maxPages;
+
+    if (plan.segmentId) {
+      const baselinePages = plan.baselineSalatPages?.[entry.salatKey];
+      if (baselinePages !== undefined) {
+        countedPages = Math.max(0, maxPages - baselinePages);
+      } else if (entry.readingPlanSegmentId !== plan.segmentId) {
+        countedPages = 0;
+      }
+    }
+
     pagesBySalatKey.set(entry.salatKey, {
       date: entry.date,
       index,
-      pages: Math.max(previous?.pages ?? 0, pages),
+      pages: countedPages,
     });
   }
+  return pagesBySalatKey;
+}
 
-  return [...pagesBySalatKey.values()].reduce((sum, event) => {
+/** Capture existing Salah entries so a new schedule segment never counts them again. */
+export function getBaselineSalatPages(entries: ReadingEntry[]): Record<string, number> {
+  const pagesBySalatKey: Record<string, number> = {};
+  for (const entry of entries) {
+    const [keyDate, rawIndex] = entry.salatKey?.split(":") ?? [];
+    const index = Number(rawIndex);
+    if (
+      !entry.salatKey
+      || keyDate !== entry.date
+      || !isValidDateString(keyDate)
+      || !Number.isInteger(index)
+      || index < 0
+      || index >= PORTION_NAMES.length
+      || !Number.isSafeInteger(entry.pagesLogged)
+      || (entry.pagesLogged ?? -1) < 0
+    ) continue;
+    pagesBySalatKey[entry.salatKey] = Math.max(
+      pagesBySalatKey[entry.salatKey] ?? 0,
+      entry.pagesLogged ?? 0,
+    );
+  }
+  return pagesBySalatKey;
+}
+
+/**
+ * Count actual pages in the active plan segment. Legacy plans retain their original
+ * date-based behavior; recalculated plans count only pages beyond their saved baseline.
+ */
+export function getReadingPlanPagesLogged(
+  data: Pick<WirdyData, "readingEntries" | "readingPlan">,
+): number {
+  const plan = data.readingPlan;
+  if (!plan) return 0;
+  return [...getPlanSalatContributions(data.readingEntries, plan).values()].reduce(
+    (sum, event) => Math.min(Number.MAX_SAFE_INTEGER, sum + event.pages),
+    0,
+  );
+}
+
+export function getCumulativeReadingPlanPagesLogged(
+  data: Pick<WirdyData, "readingEntries" | "readingPlan">,
+): number {
+  if (!data.readingPlan) return 0;
+  return Math.min(
+    Number.MAX_SAFE_INTEGER,
+    (data.readingPlan.completedPagesBeforePlan ?? 0) + getReadingPlanPagesLogged(data),
+  );
+}
+
+function getPlanPagesBeforeSalatEntry(
+  entries: ReadingEntry[],
+  plan: ReadingPlanSelection,
+  date: string,
+  portionIndex: number,
+): number {
+  return [...getPlanSalatContributions(entries, plan).values()].reduce((sum, event) => {
     const occursBefore = event.date < date
       || (event.date === date && event.index < portionIndex);
     return Math.min(Number.MAX_SAFE_INTEGER, sum + (occursBefore ? event.pages : 0));
   }, 0);
 }
 
-function getPlanStartingPage(entries: ReadingEntry[], planStartDate: string): number {
+function getPlanStartingPage(entries: ReadingEntry[], plan: ReadingPlanSelection): number {
+  if (plan.startPage !== undefined) {
+    return plan.startPage === 1 ? TOTAL_MUSHAF_PAGES : plan.startPage - 1;
+  }
+  const planStartDate = plan.startDate;
   const firstPlanSalat = entries
     .flatMap((entry) => {
       if (!entry.salatKey || entry.date < planStartDate) return [];
@@ -495,6 +549,14 @@ function getPlanStartingPage(entries: ReadingEntry[], planStartDate: string): nu
   return latestBeforePlan ? getEntryPage(latestBeforePlan) : 0;
 }
 
+function planCanWrapMushaf(plan: ReadingPlanSelection | undefined): boolean {
+  if (!plan) return false;
+  if (plan.remainingPages !== undefined) {
+    return true;
+  }
+  return plan.completions > 1;
+}
+
 export function applySalatReadingChange(
   current: WirdyData,
   date: string,
@@ -503,7 +565,7 @@ export function applySalatReadingChange(
   requestedPages: number,
   defaultTargets: number[],
 ): { nextData: WirdyData; resultingPage: number; actualPages: number } {
-  const wrapsKhatms = (current.readingPlan?.completions ?? 1) > 1;
+  const wrapsKhatms = planCanWrapMushaf(current.readingPlan);
   const maxSessionPages = wrapsKhatms ? Number.MAX_SAFE_INTEGER : TOTAL_MUSHAF_PAGES;
   const clampedRequested = Math.min(maxSessionPages, Math.max(0, Math.floor(requestedPages)));
   const pageAfterReading = (startPage: number, pages: number) => {
@@ -590,16 +652,23 @@ export function applySalatReadingChange(
       const planPagesBefore = wrapsKhatms && current.readingPlan
         ? getPlanPagesBeforeSalatEntry(
             current.readingEntries,
-            current.readingPlan.startDate,
+            current.readingPlan,
             date,
             portionIndex,
           )
         : 0;
       const planStartingPage = wrapsKhatms && current.readingPlan
-        ? getPlanStartingPage(current.readingEntries, current.readingPlan.startDate)
+        ? getPlanStartingPage(current.readingEntries, current.readingPlan)
         : 0;
+      const isBaselineEntry = Boolean(
+        current.readingPlan?.segmentId
+        && existing.readingPlanSegmentId !== current.readingPlan.segmentId,
+      );
       const nextPage = wrapsKhatms
-        ? pageAfterReading(planStartingPage, planPagesBefore + clampedRequested)
+        ? pageAfterReading(
+            isBaselineEntry ? basePage : planStartingPage,
+            (isBaselineEntry ? 0 : planPagesBefore) + clampedRequested,
+          )
         : Math.min(TOTAL_MUSHAF_PAGES, Math.max(1, basePage + clampedRequested));
       const actualPages = wrapsKhatms
         ? clampedRequested
@@ -663,6 +732,9 @@ export function applySalatReadingChange(
     salatKey,
     pagesLogged: actualPages,
     notes: `${portionName} · ${actualPages} ${actualPages === 1 ? "page" : "pages"}`,
+    ...(current.readingPlan?.segmentId
+      ? { readingPlanSegmentId: current.readingPlan.segmentId }
+      : {}),
   };
 
   nextChecks[portionIndex] = true;
@@ -882,6 +954,36 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
       return false;
     }
 
+    const hasRemainingPlanFields = plan.remainingPages !== undefined
+      || plan.startPage !== undefined
+      || plan.completedPagesBeforePlan !== undefined
+      || plan.segmentId !== undefined
+      || plan.baselineSalatPages !== undefined;
+    if (hasRemainingPlanFields) {
+      if (
+        plan.durationDays > 10_000
+        || !Number.isSafeInteger(plan.remainingPages)
+        || (plan.remainingPages ?? 0) < 1
+        || !Number.isInteger(plan.startPage)
+        || (plan.startPage ?? 0) < 1
+        || (plan.startPage ?? TOTAL_MUSHAF_PAGES + 1) > TOTAL_MUSHAF_PAGES
+        || !Number.isSafeInteger(plan.completedPagesBeforePlan)
+        || (plan.completedPagesBeforePlan ?? -1) < 0
+        || !Number.isSafeInteger((plan.completedPagesBeforePlan ?? 0) + (plan.remainingPages ?? 0))
+        || typeof plan.segmentId !== "string"
+        || plan.segmentId.length === 0
+        || !plan.baselineSalatPages
+        || typeof plan.baselineSalatPages !== "object"
+        || Array.isArray(plan.baselineSalatPages)
+        || Object.entries(plan.baselineSalatPages).some(([key, pages]) =>
+          !/^\d{4}-\d{2}-\d{2}:[0-4]$/.test(key)
+          || !isValidDateString(key.slice(0, 10))
+          || !Number.isSafeInteger(pages)
+          || pages < 0
+        )
+      ) return false;
+    }
+
     if (plan.scheduleId === "29-day-surah") {
       return plan.durationDays === 29 && plan.completions === 1;
     }
@@ -907,6 +1009,7 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && isValidDateString(entry.date)
     && typeof entry.notes === "string"
     && (entry.salatKey === undefined || typeof entry.salatKey === "string")
+    && (entry.readingPlanSegmentId === undefined || (typeof entry.readingPlanSegmentId === "string" && entry.readingPlanSegmentId.length > 0))
     && (entry.juzNumber === undefined || (Number.isInteger(entry.juzNumber) && entry.juzNumber >= 1 && entry.juzNumber <= 30))
     && (entry.pagesLogged === undefined || (Number.isSafeInteger(entry.pagesLogged) && entry.pagesLogged >= 0))
     && (entry.youtubeUrl === undefined || typeof entry.youtubeUrl === "string")

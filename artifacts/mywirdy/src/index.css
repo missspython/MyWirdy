@@ -958,6 +958,42 @@ textarea:focus-visible {
   gap: 10px;
 }
 
+.settings-plan-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.settings-plan-copy,
+.settings-plan-preservation {
+  margin: 0;
+  color: var(--taupe-dark);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.settings-plan-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--taupe-dark);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.settings-plan-preview p {
+  margin: 0;
+}
+
+[data-testid="settings-reading-plan"] .pill-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .salat-entry-overlay {
   background: rgba(43, 32, 25, 0.48) !important;
   backdrop-filter: blur(5px);
@@ -1399,6 +1435,10 @@ textarea:focus-visible {
 }
 
 @media (max-width: 680px) {
+  .settings-plan-grid {
+    grid-template-columns: 1fr;
+  }
+
   .j-card {
     padding: 22px 20px;
     border-radius: 22px;
