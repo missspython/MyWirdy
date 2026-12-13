@@ -96,7 +96,7 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
             <div className="rpo-intro-rule" />
             <div className="rpo-personal-note">
               <Sparkles size={15} strokeWidth={1.8} aria-hidden="true" />
-              <span>A gentle rhythm, made your own.</span>
+              <span>Let the Quran have a place in your blessed day.</span>
             </div>
           </section>
 
@@ -104,7 +104,7 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
             <fieldset className="rpo-schedule-fieldset">
               <legend className="rpo-section-label">
                 <span className="rpo-step">01</span>
-                <span>Find a rhythm that feels right</span>
+                <span>Choose a path for your Quran journey</span>
               </legend>
               <div className="rpo-options" role="radiogroup" aria-label="Reading schedule">
                 {SCHEDULE_OPTIONS.map((option, index) => (
