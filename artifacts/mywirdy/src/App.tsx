@@ -123,6 +123,15 @@ function formatCumulativePageRange(portion: DailyPortion): string {
   return parts.join(" · ");
 }
 
+function formatDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function useWirdyData() {
   const [loaded, setLoaded] = useState<LoadResult>(readSavedData);
 

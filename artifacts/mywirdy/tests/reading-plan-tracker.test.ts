@@ -3,6 +3,7 @@ import {
   applySalatReadingChange,
   EMPTY_DATA,
   getEntryPage,
+  getMushafPageRange,
   getReadingPlanPagesLogged,
   type ReadingEntry,
   type ReadingPlanSelection,
@@ -31,11 +32,12 @@ const customPlan: ReadingPlanSelection = {
 };
 
 function makeReadingEntry(overrides: Partial<ReadingEntry>): ReadingEntry {
+  const pageRange = getMushafPageRange(overrides.page ?? 1);
   return {
     id: "entry",
-    surahId: 1,
-    ayah: 1,
-    page: 1,
+    surahId: pageRange.endSurahId,
+    ayah: pageRange.endAyah,
+    page: pageRange.page,
     date: "2026-01-01",
     notes: "",
     ...overrides,
