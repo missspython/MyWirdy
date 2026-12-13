@@ -384,6 +384,7 @@ function App() {
   const [pendingScheduleSelection, setPendingScheduleSelection] = useState<ReadingPlanSelection | null>(null);
   const [scheduleFlowNotice, setScheduleFlowNotice] = useState("");
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+  const [isOriginalScheduleExpanded, setIsOriginalScheduleExpanded] = useState(false);
   const [planWindowDay, setPlanWindowDay] = useState(1);
   const [planJumpValue, setPlanJumpValue] = useState("");
   const schedulePlanForInline = useMemo(
@@ -392,6 +393,17 @@ function App() {
       : null,
     [isPlanExpanded, data.readingPlan],
   );
+  const originalSchedulePlanForReference = useMemo(() => {
+    const plan = data.readingPlan;
+    if (!plan || plan.remainingPages === undefined || plan.scheduleId === "custom") return null;
+    return buildReadingSchedulePlan({
+      scheduleId: plan.scheduleId,
+      scheduleType: plan.scheduleType,
+      startDate: plan.startDate,
+      durationDays: plan.durationDays,
+      completions: plan.completions,
+    });
+  }, [data.readingPlan]);
   const planTotalDays = data.readingPlan?.durationDays ?? juzSchedule.length;
   const planWindowSize = 12;
   const planIdentity = data.readingPlan
@@ -413,6 +425,9 @@ function App() {
     setPlanWindowDay(day);
     setPlanJumpValue(String(day));
   }, [planIdentity, readingPlanDay, schedulePhase, planTotalDays, activeDayNumber]);
+  useEffect(() => {
+    setIsOriginalScheduleExpanded(false);
+  }, [planIdentity]);
   const visiblePlanStartDay = Math.min(planWindowDay, Math.max(1, planTotalDays));
   const planStartDate = data.readingPlan?.startDate ?? data.goalStartDate;
   const visiblePlanPortions = schedulePlanForInline?.portions.slice(
@@ -1199,6 +1214,59 @@ function App() {
             </div>
             <span className="inline-plan-count">{planTotalDays.toLocaleString()} days</span>
           </div>
+
+          {originalSchedulePlanForReference && (
+            <section className="original-schedule-reference" aria-labelledby="original-schedule-reference-title">
+              <button
+                type="button"
+                className="original-schedule-reference-toggle"
+                aria-expanded={isOriginalScheduleExpanded}
+                aria-controls="original-schedule-reference-content"
+                onClick={() => setIsOriginalScheduleExpanded((expanded) => !expanded)}
+                data-testid="button-toggle-original-schedule"
+              >
+                <span className="original-schedule-reference-copy">
+                  <strong id="original-schedule-reference-title">Original schedule outline</strong>
+                  <span>{scheduleOption?.name ?? originalSchedulePlanForReference.name} · Reference only</span>
+                </span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+              <div
+                className="original-schedule-reference-content"
+                id="original-schedule-reference-content"
+                hidden={!isOriginalScheduleExpanded}
+              >
+                <p className="original-schedule-reference-note">
+                  These are the original Surah or Juz groupings. Your active daily targets above are recalculated from the remaining pages and do not follow these groupings.
+                </p>
+                <div
+                  className="original-schedule-reference-list"
+                  role="list"
+                  tabIndex={0}
+                  aria-label={`${originalSchedulePlanForReference.name} original day-by-day groupings`}
+                  data-testid="list-original-schedule-reference"
+                >
+                  {originalSchedulePlanForReference.portions.map((portion) => (
+                    <div
+                      className="original-schedule-reference-row"
+                      role="listitem"
+                      key={portion.day}
+                      aria-label={`Original day ${portion.day}: ${portion.title}. Ayahs ${portion.rangeLabel}.`}
+                    >
+                      <span className="original-schedule-reference-day">
+                        Original day {portion.day.toLocaleString()}
+                      </span>
+                      <span className="original-schedule-reference-details">
+                        <strong>{portion.title}</strong>
+                        <span>Ayahs {portion.rangeLabel}</span>
+                        {portion.sharedBoundaryNote && <span>{portion.sharedBoundaryNote}</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
           <div className="plan-navigation" aria-label="Reading plan navigation">
             <button
