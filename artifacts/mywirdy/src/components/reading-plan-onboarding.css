@@ -2,9 +2,12 @@
   --rpo-ivory: #FBF8F1;
   --rpo-cream: #F8F3EB;
   --rpo-orange: #F47A1F;
+  --rpo-orange-strong: #A64A0E;
+  --rpo-orange-strong-hover: #8C3B09;
   --rpo-espresso: #3B2722;
-  --rpo-taupe: #8C7770;
+  --rpo-taupe: #7A665E;
   --rpo-border: #EEE6DC;
+  --rpo-control-border: #958075;
   min-height: 100dvh;
   padding: clamp(22px, 4.2vw, 56px) clamp(18px, 5vw, 76px) 28px;
   background:
@@ -33,7 +36,7 @@
   height: 36px;
   place-items: center;
   border-radius: 12px;
-  background: var(--rpo-orange);
+  background: var(--rpo-orange-strong);
   color: var(--rpo-ivory);
 }
 
@@ -59,10 +62,10 @@
 }
 
 .rpo-cancel {
-  min-height: 36px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0 12px;
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   border-radius: 999px;
   background: transparent;
   color: var(--rpo-taupe);
@@ -73,12 +76,12 @@
 }
 
 .rpo-cancel:hover {
-  border-color: rgba(244, 122, 31, 0.46);
+  border-color: var(--rpo-orange-strong);
   color: var(--rpo-espresso);
 }
 
 .rpo-cancel:focus-visible {
-  outline: 2px solid var(--rpo-orange);
+  outline: 3px solid var(--rpo-orange-strong);
   outline-offset: 3px;
 }
 
@@ -215,7 +218,7 @@
 }
 
 .rpo-personal-note svg {
-  color: var(--rpo-orange);
+  color: var(--rpo-orange-strong);
 }
 
 .rpo-form {
@@ -242,9 +245,9 @@
   justify-content: space-between;
   gap: 14px;
   padding: 12px 15px;
-  border: 1px solid var(--rpo-orange);
+  border: 1px solid var(--rpo-orange-strong);
   border-radius: 14px;
-  background: var(--rpo-orange);
+  background: var(--rpo-orange-strong);
   color: var(--rpo-ivory);
   text-align: left;
   cursor: pointer;
@@ -253,11 +256,11 @@
 
 .rpo-resume-button:hover {
   transform: translateY(-1px);
-  background: #E86D15;
+  background: var(--rpo-orange-strong-hover);
 }
 
 .rpo-resume-button:focus-visible {
-  outline: 3px solid rgba(244, 122, 31, 0.42);
+  outline: 3px solid var(--rpo-orange-strong);
   outline-offset: 3px;
 }
 
@@ -345,7 +348,7 @@
 }
 
 .rpo-step {
-  color: var(--rpo-orange);
+  color: var(--rpo-orange-strong);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -367,7 +370,7 @@
   gap: 12px;
   min-height: 79px;
   padding: 15px 14px 14px 13px;
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   border-radius: 15px;
   background: rgba(251, 248, 241, 0.76);
   cursor: pointer;
@@ -376,12 +379,12 @@
 
 .rpo-option:hover {
   transform: translateY(-1px);
-  border-color: rgba(244, 122, 31, 0.46);
+  border-color: var(--rpo-orange-strong);
   background: var(--rpo-ivory);
 }
 
 .rpo-option.is-selected {
-  border-color: var(--rpo-orange);
+  border-color: var(--rpo-orange-strong);
   background: var(--rpo-ivory);
 }
 
@@ -398,13 +401,13 @@
 
 .rpo-option:focus-within,
 .rpo-preset:focus-within {
-  outline: 2px solid var(--rpo-orange);
+  outline: 3px solid var(--rpo-orange-strong);
   outline-offset: 3px;
 }
 
 .rpo-option-index {
   padding-top: 2px;
-  color: #B39E94;
+  color: var(--rpo-taupe);
   font-size: 0.68rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -436,7 +439,7 @@
   height: 21px;
   margin-top: 1px;
   place-items: center;
-  border: 1px solid #D9CBC0;
+  border: 1px solid var(--rpo-control-border);
   border-radius: 50%;
   color: transparent;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
@@ -444,8 +447,8 @@
 
 .rpo-option.is-selected .rpo-radio-mark {
   transform: scale(1.04);
-  border-color: var(--rpo-orange);
-  background: var(--rpo-orange);
+  border-color: var(--rpo-orange-strong);
+  background: var(--rpo-orange-strong);
   color: var(--rpo-ivory);
 }
 
@@ -461,7 +464,7 @@
   min-height: 53px;
   margin-top: 13px;
   padding: 0 13px;
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   border-radius: 13px;
   background: var(--rpo-ivory);
   color: var(--rpo-taupe);
@@ -469,7 +472,7 @@
 }
 
 .rpo-date-control:focus-within {
-  border-color: var(--rpo-orange);
+  border-color: var(--rpo-orange-strong);
   box-shadow: 0 0 0 3px rgba(244, 122, 31, 0.1);
 }
 
@@ -518,7 +521,7 @@
 }
 
 .rpo-preset-title svg {
-  color: var(--rpo-orange);
+  color: var(--rpo-orange-strong);
 }
 
 .rpo-preset-list {
@@ -530,11 +533,11 @@
 .rpo-preset {
   position: relative;
   display: inline-flex;
-  min-height: 32px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   padding: 0 10px;
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   border-radius: 999px;
   background: var(--rpo-ivory);
   color: var(--rpo-taupe);
@@ -545,12 +548,12 @@
 }
 
 .rpo-preset:hover {
-  border-color: rgba(244, 122, 31, 0.55);
+  border-color: var(--rpo-orange-strong);
   color: var(--rpo-espresso);
 }
 
 .rpo-preset.is-active {
-  border-color: var(--rpo-orange);
+  border-color: var(--rpo-orange-strong);
   background: rgba(244, 122, 31, 0.1);
   color: var(--rpo-espresso);
 }
@@ -571,9 +574,9 @@
 
 .rpo-number-field input {
   width: 100%;
-  height: 40px;
+  height: 44px;
   padding: 0 11px;
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   border-radius: 10px;
   outline: 0;
   background: var(--rpo-ivory);
@@ -582,7 +585,7 @@
 }
 
 .rpo-number-field input:focus {
-  border-color: var(--rpo-orange);
+  border-color: var(--rpo-orange-strong);
   box-shadow: 0 0 0 3px rgba(244, 122, 31, 0.1);
 }
 
@@ -615,7 +618,7 @@
   padding: 0 15px 0 19px;
   border: 0;
   border-radius: 14px;
-  background: var(--rpo-orange);
+  background: var(--rpo-orange-strong);
   color: var(--rpo-ivory);
   cursor: pointer;
   font-size: 0.92rem;
@@ -625,7 +628,7 @@
 
 .rpo-submit:hover {
   transform: translateY(-1px);
-  background: #E86D15;
+  background: var(--rpo-orange-strong-hover);
 }
 
 .rpo-submit:active {
@@ -633,7 +636,7 @@
 }
 
 .rpo-submit:focus-visible {
-  outline: 3px solid rgba(244, 122, 31, 0.42);
+  outline: 3px solid var(--rpo-orange-strong);
   outline-offset: 3px;
 }
 
@@ -652,7 +655,7 @@
 }
 
 .rpo-submit-secondary {
-  border: 1px solid var(--rpo-border);
+  border: 1px solid var(--rpo-control-border);
   background: transparent;
   color: var(--rpo-espresso);
 }
@@ -742,7 +745,7 @@
   }
 
   .rpo-cancel {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     font-size: 0.72rem;
   }

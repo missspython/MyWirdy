@@ -1568,30 +1568,38 @@ function App() {
               </label>
             </div>
 
-            <div className="surah-scroll" role="list" aria-label="All 114 Surahs">
+            <div
+              className="surah-scroll"
+              role={visibleSurahs.length > 0 ? "list" : undefined}
+              aria-label={visibleSurahs.length > 0 ? "Surah reading progress" : undefined}
+            >
               {visibleSurahs.length === 0 ? (
-                <p className="surah-empty">No Surahs match "{search}".</p>
+                <p className="surah-empty" role="status">No Surahs match "{search}".</p>
               ) : (
                 visibleSurahs.map((surah) => (
-                  <button
+                  <div
                     key={surah.id}
-                    type="button"
                     role="listitem"
                     className="surah-item-row"
-                    onClick={() => openLogModal(surah)}
-                    data-testid={`button-surah-row-${surah.id}`}
                   >
-                    <span className="surah-num">{String(surah.id).padStart(2, "0")}</span>
+                    <button
+                      type="button"
+                      className="surah-item-action"
+                      onClick={() => openLogModal(surah)}
+                      aria-label={`Log reading progress for Surah ${surah.id}: ${surah.name}`}
+                      data-testid={`button-surah-row-${surah.id}`}
+                    >
+                      <span className="surah-num">{String(surah.id).padStart(2, "0")}</span>
 
-                    <span className="surah-eng-col">
-                      <strong>{surah.name}</strong>
-                      <small>{surah.verses} Ayahs</small>
-                    </span>
+                      <span className="surah-eng-col">
+                        <strong>{surah.name}</strong>
+                        <small>{surah.verses} Ayahs</small>
+                      </span>
 
-                    <span className="surah-ar-col" lang="ar" dir="rtl">
-                      {surah.arabic}
-                    </span>
-
+                      <span className="surah-ar-col" lang="ar" dir="rtl">
+                        {surah.arabic}
+                      </span>
+                    </button>
                     <span
                       className="surah-prog-col"
                       role="progressbar"
@@ -1605,7 +1613,7 @@ function App() {
                         <span className="thin-fill" style={{ width: `${surah.percentage}%` }} />
                       </span>
                     </span>
-                  </button>
+                  </div>
                 ))
               )}
             </div>

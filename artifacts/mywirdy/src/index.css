@@ -6,9 +6,9 @@
   --background: 42 56% 96%;
   --foreground: 12 27% 18%;
   --border: 33 30% 90%;
-  --ring: 26 91% 54%;
+  --ring: 24 84% 35%;
   --accent: 28 84% 92%;
-  --muted-foreground: 15 12% 49%;
+  --muted-foreground: 17 13% 42%;
 
   /* MyWirdy Warm Minimalist Palette */
   --bg-page: #FBF8F1;
@@ -17,10 +17,13 @@
   --orange: #F47A1F;
   --orange-hover: #DF6B14;
   --orange-soft: #FCE9D9;
-  --orange-text: #C85C0E;
+  --orange-text: #9B440D;
+  --orange-strong: #A64A0E;
+  --orange-strong-hover: #8C3B09;
   --espresso: #3B2722;
-  --taupe: #8C7770;
+  --taupe: #7A665E;
   --taupe-dark: #6E5B54;
+  --control-border: #958075;
   --border-warm: #EEE6DC;
   --track: #F0E9DF;
   --radius-card: 26px;
@@ -69,7 +72,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2.5px solid var(--orange);
+  outline: 2.5px solid var(--orange-strong);
   outline-offset: 2px;
 }
 
@@ -142,7 +145,7 @@ textarea:focus-visible {
 
 .brand-home-button:focus-visible {
   border-radius: 10px;
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--orange-strong);
   outline-offset: 5px;
 }
 
@@ -152,7 +155,7 @@ textarea:focus-visible {
   height: 40px;
   place-items: center;
   border-radius: 12px;
-  background: var(--orange);
+  background: var(--orange-strong);
   color: #ffffff;
   flex-shrink: 0;
 }
@@ -187,11 +190,11 @@ textarea:focus-visible {
 
 .icon-square-btn {
   display: inline-grid;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border-radius: 12px;
-  border: 1px solid var(--border-warm);
+  border: 1px solid var(--control-border);
   background: var(--bg-card);
   color: var(--taupe-dark);
   cursor: pointer;
@@ -205,8 +208,8 @@ textarea:focus-visible {
 }
 
 .icon-square-btn.icon-sm {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
 }
 
@@ -312,7 +315,7 @@ textarea:focus-visible {
 .thin-fill {
   display: block;
   height: 100%;
-  background: var(--orange);
+  background: var(--orange-strong);
   border-radius: inherit;
   transition: width 0.25s ease;
 }
@@ -339,7 +342,7 @@ textarea:focus-visible {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--orange-strong);
 }
 
 .location-serif {
@@ -383,10 +386,10 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: 1px solid var(--control-border);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -395,17 +398,19 @@ textarea:focus-visible {
 }
 
 .pill-primary {
-  background: var(--orange);
+  border-color: var(--orange-strong);
+  background: var(--orange-strong);
   color: #ffffff;
 }
 
 .pill-primary:hover {
-  background: var(--orange-hover);
+  border-color: var(--orange-strong-hover);
+  background: var(--orange-strong-hover);
 }
 
 .pill-secondary {
   background: var(--bg-control);
-  border-color: var(--border-warm);
+  border-color: var(--control-border);
   color: var(--taupe-dark);
 }
 
@@ -433,7 +438,7 @@ textarea:focus-visible {
 }
 
 .pill-xs {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 0.8125rem;
 }
@@ -493,7 +498,7 @@ textarea:focus-visible {
   height: 54px;
   place-items: center;
   border-radius: 18px;
-  border: 1px solid var(--border-warm);
+  border: 1px solid var(--control-border);
   background: #FFFCF7;
   color: var(--taupe-dark);
   cursor: pointer;
@@ -509,8 +514,8 @@ textarea:focus-visible {
 
 .salat-plus-btn.is-done {
   background: var(--orange-soft);
-  border-color: var(--orange);
-  color: var(--orange);
+  border-color: var(--orange-strong);
+  color: var(--orange-strong);
 }
 
 .salat-pgs-count {
@@ -557,7 +562,7 @@ textarea:focus-visible {
   align-items: center;
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--orange);
+  background: var(--orange-strong);
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -587,24 +592,40 @@ textarea:focus-visible {
 .juz-check-btn {
   display: inline-grid;
   place-items: center;
+  position: relative;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1.5px solid var(--taupe);
+  border: 0;
   background: transparent;
-  color: #ffffff;
+  color: transparent;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.juz-check-btn:hover {
-  border-color: var(--orange);
+.juz-check-btn::before {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--taupe);
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .juz-check-btn.is-done {
-  background: var(--orange);
-  border-color: var(--orange);
+  color: #ffffff;
+}
+
+.juz-check-btn:hover::before {
+  border-color: var(--orange-strong);
+}
+
+.juz-check-btn.is-done::before {
+  background: var(--orange-strong);
+  border-color: var(--orange-strong);
 }
 
 .target-range {
@@ -643,6 +664,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   padding: 6px 4px;
@@ -757,24 +779,44 @@ textarea:focus-visible {
 }
 
 .surah-item-row {
+  position: relative;
   display: grid;
   grid-template-columns: 38px minmax(150px, 1.3fr) minmax(90px, 0.8fr) minmax(130px, 1fr);
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 64px;
+  min-height: 68px;
   padding: 12px 10px;
   border: 0;
   border-bottom: 1px solid var(--border-warm);
   background: transparent;
-  text-align: left;
-  cursor: pointer;
   border-radius: 10px;
   transition: background 0.14s ease;
 }
 
 .surah-item-row:last-child {
   border-bottom: 0;
+}
+
+.surah-item-action {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-self: stretch;
+  gap: inherit;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.surah-item-action:focus-visible {
+  z-index: 2;
 }
 
 .surah-item-row:hover {
@@ -814,10 +856,15 @@ textarea:focus-visible {
 }
 
 .surah-prog-col {
+  grid-column: 4;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  pointer-events: none;
 }
 
 .surah-pct-text {
@@ -865,7 +912,7 @@ textarea:focus-visible {
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: var(--orange);
+  color: var(--orange-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -944,7 +991,7 @@ textarea:focus-visible {
   width: 100%;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid var(--border-warm);
+  border: 1px solid var(--control-border);
   background: var(--bg-card);
   color: var(--espresso);
   font-size: 0.9375rem;
@@ -1044,7 +1091,7 @@ textarea:focus-visible {
 }
 
 .schedule-change-actions > button {
-  min-height: 42px;
+  min-height: 44px;
 }
 
 .settings-plan-preview {
@@ -1121,7 +1168,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   min-height: 108px;
-  border: 3px solid var(--orange);
+  border: 3px solid var(--orange-strong);
   border-radius: 28px;
   background: #FFFEFC;
   overflow: hidden;
@@ -1164,10 +1211,10 @@ textarea:focus-visible {
 
 .salat-number-stepper button {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  border: 1px solid var(--border-warm);
+  border: 1px solid var(--control-border);
   border-radius: 12px;
   background: var(--bg-page);
   color: var(--taupe-dark);
@@ -1220,7 +1267,7 @@ textarea:focus-visible {
 
 .salat-cancel-btn {
   align-self: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 4px 14px;
   border: 0;
   background: transparent;
@@ -1310,7 +1357,7 @@ textarea:focus-visible {
 }
 
 .text-orange {
-  color: var(--orange) !important;
+  color: var(--orange-strong) !important;
 }
 
 .milestone-modal-list {
@@ -1342,7 +1389,7 @@ textarea:focus-visible {
 }
 
 .milestone-modal-row.is-earned .milestone-dot {
-  color: var(--orange);
+  color: var(--orange-strong);
 }
 
 .milestone-text {
@@ -1452,7 +1499,7 @@ textarea:focus-visible {
   width: 100%;
   min-height: 52px;
   padding: 10px 14px;
-  border: 1px solid #E8DCCF;
+  border: 1px solid var(--control-border);
   border-radius: 13px;
   background: #FFFCF7;
   color: var(--espresso);
@@ -1467,7 +1514,7 @@ textarea:focus-visible {
 }
 
 .original-schedule-reference-toggle:focus-visible {
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--orange-strong);
   outline-offset: 3px;
 }
 
@@ -1524,7 +1571,7 @@ textarea:focus-visible {
 }
 
 .original-schedule-reference-list:focus-visible {
-  outline: 2px solid var(--orange);
+  outline: 2px solid var(--orange-strong);
   outline-offset: 2px;
 }
 
@@ -1577,9 +1624,10 @@ textarea:focus-visible {
 }
 
 .plan-nav-button {
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #E8DCCF;
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: #FFFCF7;
   color: var(--taupe-dark);
@@ -1615,9 +1663,9 @@ textarea:focus-visible {
 
 .plan-jump-form input {
   width: 76px;
-  height: 36px;
+  height: 44px;
   padding: 0 9px;
-  border: 1px solid #E8DCCF;
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: #FFFCF7;
   color: var(--espresso);
@@ -1627,13 +1675,13 @@ textarea:focus-visible {
 
 .plan-jump-submit {
   border-color: transparent;
-  background: var(--orange);
+  background: var(--orange-strong);
   color: #fffaf5;
 }
 
 .plan-jump-submit:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--orange-hover);
+  background: var(--orange-strong-hover);
   color: #fffaf5;
 }
 
@@ -1742,6 +1790,11 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
+.file-pill:focus-within {
+  outline: 3px solid var(--orange-strong);
+  outline-offset: 3px;
+}
+
 .j-source-note {
   margin: 4px 0 0;
   font-size: 0.8125rem;
@@ -1766,7 +1819,7 @@ textarea:focus-visible {
 }
 
 .privacy-box svg {
-  color: var(--orange);
+  color: var(--orange-strong);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -1852,8 +1905,13 @@ textarea:focus-visible {
     padding: 12px 6px;
   }
 
+  .surah-item-action {
+    grid-row: 1;
+  }
+
   .surah-prog-col {
     grid-column: 1 / -1;
+    grid-row: 2;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -1905,7 +1963,7 @@ textarea:focus-visible {
   }
 
   .plan-nav-button {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 9px;
     font-size: 0.75rem;
   }
