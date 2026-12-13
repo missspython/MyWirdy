@@ -440,7 +440,7 @@ check("invalid target, duration, and completion inputs are rejected", () => {
     );
   }
 
-  const invalidDurations = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "60"];
+  const invalidDurations = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER, "60"];
   for (const durationDays of invalidDurations) {
     expectInvalidInput(() =>
       buildCustomSchedule({
@@ -450,7 +450,7 @@ check("invalid target, duration, and completion inputs are rejected", () => {
     );
   }
 
-  const invalidCompletionCounts = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "2"];
+  const invalidCompletionCounts = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER, "2"];
   for (const completions of invalidCompletionCounts) {
     expectInvalidInput(() =>
       buildCustomSchedule({

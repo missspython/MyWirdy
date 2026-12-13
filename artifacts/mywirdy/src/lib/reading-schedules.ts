@@ -460,14 +460,17 @@ export function build7DayQuranSchedule(startDate: string | null = null): Reading
  */
 export function buildCustomSchedule(config: CustomScheduleConfig): ReadingSchedulePlan {
   const { durationDays, completions, startDate = null } = config;
-  if (!Number.isInteger(durationDays) || durationDays < 1) {
+  if (!Number.isSafeInteger(durationDays) || durationDays < 1) {
     throw new Error(`Custom plan durationDays must be a positive integer; received ${durationDays}.`);
   }
-  if (!Number.isInteger(completions) || completions < 1) {
+  if (!Number.isSafeInteger(completions) || completions < 1) {
     throw new Error(`Custom plan completions must be a positive integer; received ${completions}.`);
   }
 
   const totalTargetPages = TOTAL_MUSHAF_PAGES * completions;
+  if (!Number.isSafeInteger(totalTargetPages) || !Number.isSafeInteger(totalTargetPages * durationDays)) {
+    throw new Error("Custom plan page calculations exceed JavaScript's safe integer range.");
+  }
   const portions: DailyPortion[] = [];
   let restDayCount = 0;
 
@@ -731,14 +734,21 @@ export function validateReadingSchedule(plan: ReadingSchedulePlan): ScheduleVali
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  if (!Number.isInteger(plan.durationDays) || plan.durationDays < 1) {
+  if (!Number.isSafeInteger(plan.durationDays) || plan.durationDays < 1) {
     errors.push(`Invalid durationDays: ${plan.durationDays}.`);
   }
-  if (!Number.isInteger(plan.completions) || plan.completions < 1) {
+  if (!Number.isSafeInteger(plan.completions) || plan.completions < 1) {
     errors.push(`Invalid completions: ${plan.completions}.`);
   }
 
   const expectedTotalPages = TOTAL_MUSHAF_PAGES * plan.completions;
+  if (
+    Number.isSafeInteger(plan.durationDays)
+    && Number.isSafeInteger(plan.completions)
+    && !Number.isSafeInteger(expectedTotalPages * plan.durationDays)
+  ) {
+    errors.push("Plan page calculations exceed JavaScript's safe integer range.");
+  }
   if (plan.totalTargetPages !== expectedTotalPages) {
     errors.push(
       `Plan totalTargetPages (${plan.totalTargetPages}) does not equal 604 × ${plan.completions} (${expectedTotalPages}).`,

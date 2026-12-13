@@ -104,23 +104,44 @@ function formatCumulativePageRange(portion: DailyPortion): string {
     return "No pages scheduled";
   }
 
-  const parts: string[] = [];
-  let page = portion.cumulativeStartPage;
-  while (page <= portion.cumulativeEndPage) {
-    const khatm = Math.floor((page - 1) / TOTAL_MUSHAF_PAGES) + 1;
-    const end = Math.min(portion.cumulativeEndPage, khatm * TOTAL_MUSHAF_PAGES);
-    const startMushafPage = ((page - 1) % TOTAL_MUSHAF_PAGES) + 1;
-    const endMushafPage = ((end - 1) % TOTAL_MUSHAF_PAGES) + 1;
-    const prefix = portion.cumulativeEndPage > TOTAL_MUSHAF_PAGES
-      ? `Khatm ${khatm}: `
-      : "";
-    const pageLabel = startMushafPage === endMushafPage
-      ? `Page ${startMushafPage}`
-      : `Pages ${startMushafPage}–${endMushafPage}`;
-    parts.push(`${prefix}${pageLabel}`);
-    page = end + 1;
+  const start = portion.cumulativeStartPage;
+  const end = portion.cumulativeEndPage;
+  const startKhatm = Math.floor((start - 1) / TOTAL_MUSHAF_PAGES) + 1;
+  const endKhatm = Math.floor((end - 1) / TOTAL_MUSHAF_PAGES) + 1;
+  const startPage = ((start - 1) % TOTAL_MUSHAF_PAGES) + 1;
+  const endPage = ((end - 1) % TOTAL_MUSHAF_PAGES) + 1;
+  const pageRange = (first: number, last: number) =>
+    first === last ? `Page ${first}` : `Pages ${first}–${last}`;
+
+  if (startKhatm === endKhatm) {
+    return endKhatm > 1
+      ? `Khatm ${startKhatm}: ${pageRange(startPage, endPage)}`
+      : pageRange(startPage, endPage);
   }
-  return parts.join(" · ");
+
+  const ranges = [
+    `Khatm ${startKhatm}: ${pageRange(startPage, TOTAL_MUSHAF_PAGES)}`,
+  ];
+  if (endKhatm - startKhatm > 1) {
+    ranges.push(`Khatms ${startKhatm + 1}–${endKhatm - 1}: all 604 pages`);
+  }
+  ranges.push(`Khatm ${endKhatm}: ${pageRange(1, endPage)}`);
+  return ranges.join(" · ");
+}
+
+function formatPortionPageDetails(portion: DailyPortion): string {
+  const targetLabel = `Target pages: ${formatCumulativePageRange(portion)}`;
+  if (
+    portion.physicalStartPage === null
+    || portion.physicalEndPage === null
+    || portion.physicalPagesTouched === portion.dailyPageTarget
+  ) return targetLabel;
+
+  const physicalLabel = portion.physicalStartPage === portion.physicalEndPage
+    ? `Physical page ${portion.physicalStartPage}`
+    : `Physical pages ${portion.physicalStartPage}–${portion.physicalEndPage}`;
+  return `${targetLabel} · ${physicalLabel} touched (${portion.physicalPagesTouched} pages)`
+    + (portion.sharedBoundaryNote ? ` · ${portion.sharedBoundaryNote}` : "");
 }
 
 function formatDate(date: string): string {
@@ -260,6 +281,9 @@ function App() {
   const readingPlanPagesLogged = getReadingPlanPagesLogged(data);
   const readingPlanTotalPages = data.readingPlan ? TOTAL_MUSHAF_PAGES * data.readingPlan.completions : 0;
   const readingPlanExtraPages = Math.max(0, readingPlanPagesLogged - readingPlanTotalPages);
+  const salatSessionMaxPages = (data.readingPlan?.completions ?? 1) > 1
+    ? Number.MAX_SAFE_INTEGER
+    : TOTAL_MUSHAF_PAGES;
 
   const currentPage = lastEntry ? getEntryPage(lastEntry) : 0;
   const remainingTotalPages = Math.max(0, TOTAL_MUSHAF_PAGES - currentPage);
@@ -285,7 +309,7 @@ function App() {
   const suggestedTargetRange = (() => {
     if (!data.readingPlan) return suggestedJuz.rangeLabel;
     if (schedulePortion) {
-      return `${schedulePortion.rangeLabel} · ${formatCumulativePageRange(schedulePortion)}`;
+      return `Ayahs ${schedulePortion.rangeLabel} · ${formatPortionPageDetails(schedulePortion)}`;
     }
     return schedulePhase === "upcoming"
       ? `Begins ${formatDate(data.readingPlan.startDate)}`
@@ -377,11 +401,11 @@ function App() {
     const pages = Number(salatPagesInput);
     if (
       salatPagesInput.trim() === ""
-      || !Number.isInteger(pages)
+      || !Number.isSafeInteger(pages)
       || pages < 0
-      || pages > TOTAL_MUSHAF_PAGES
+      || pages > salatSessionMaxPages
     ) {
-      setSalatLogError(`Enter a whole number from 0 to ${TOTAL_MUSHAF_PAGES}.`);
+      setSalatLogError(`Enter a whole number from 0 to ${salatSessionMaxPages.toLocaleString()}.`);
       return;
     }
 
@@ -1053,7 +1077,7 @@ function App() {
                       className="salat-number-input"
                       type="number"
                       min={0}
-                      max={TOTAL_MUSHAF_PAGES}
+                      max={salatSessionMaxPages}
                       step={1}
                       inputMode="numeric"
                       value={salatPagesInput}
@@ -1066,11 +1090,11 @@ function App() {
                         type="button"
                         onClick={() =>
                           setSalatPagesInput((value) =>
-                            String(Math.min(TOTAL_MUSHAF_PAGES, (Number(value) || 0) + 1)),
+                            String(Math.min(salatSessionMaxPages, (Number(value) || 0) + 1)),
                           )
                         }
                         aria-label="Increase pages read"
-                        disabled={Number(salatPagesInput) >= TOTAL_MUSHAF_PAGES}
+                        disabled={Number(salatPagesInput) >= salatSessionMaxPages}
                       >
                         <Plus size={17} aria-hidden="true" />
                       </button>
@@ -1485,7 +1509,7 @@ function App() {
               </DialogTitle>
               <DialogDescription className="j-modal-desc">
                 {schedulePortion
-                  ? `${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget} suggested pages · ${formatCumulativePageRange(schedulePortion)}`
+                  ? `Ayahs ${schedulePortion.rangeLabel} · ${schedulePortion.dailyPageTarget} suggested pages · ${formatPortionPageDetails(schedulePortion)}`
                   : schedulePhase === "upcoming"
                     ? `Begins ${formatDate(data.readingPlan.startDate)}`
                     : "The scheduled duration has ended. Your reading history remains available."}
@@ -1582,7 +1606,7 @@ function App() {
                       <span>
                         {portion.isRestDay
                           ? "Rest day · 0 pages scheduled"
-                          : `${portion.rangeLabel} · ${portion.dailyPageTarget} suggested pages · ${formatCumulativePageRange(portion)}`}
+                          : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget} suggested pages · ${formatPortionPageDetails(portion)}`}
                       </span>
                     </div>
                     <span className={`plan-status${isComplete ? " is-done" : ""}`}>

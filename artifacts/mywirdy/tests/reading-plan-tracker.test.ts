@@ -5,6 +5,7 @@ import {
   getEntryPage,
   getMushafPageRange,
   getReadingPlanPagesLogged,
+  isValidWirdyData,
   type ReadingEntry,
   type ReadingPlanSelection,
   type WirdyData,
@@ -133,6 +134,26 @@ check("multi-Khatm Salah logging wraps the physical Mushaf page and counts once"
   assert.equal(getReadingPlanPagesLogged(importedWithDuplicate), 20);
 });
 
+check("multi-Khatm sessions can log more than 604 pages safely", () => {
+  const data: WirdyData = {
+    ...EMPTY_DATA,
+    readingPlan: customPlan,
+    readingEntries: [
+      makeReadingEntry({
+        id: "previous-position",
+        page: 600,
+        date: "2026-01-01",
+        notes: "Before selected plan",
+      }),
+    ],
+  };
+  const result = applySalatReadingChange(data, "2026-01-02", 0, true, 605, [0, 0, 0, 0, 0]);
+  assert.equal(result.actualPages, 605);
+  assert.equal(getEntryPage(result.nextData.readingEntries[0]), 601);
+  assert.equal(getReadingPlanPagesLogged(result.nextData), 605);
+  assert.equal(isValidWirdyData(result.nextData), true);
+});
+
 check("editing or unticking a multi-Khatm Salah record adjusts later position without double-counting", () => {
   const previousPosition = makeReadingEntry({
     id: "previous-position",
@@ -149,7 +170,7 @@ check("editing or unticking a multi-Khatm Salah record adjusts later position wi
   const dhuhr = applySalatReadingChange(fajr.nextData, "2026-01-02", 1, true, 10, [0, 0, 0, 0, 0]);
 
   const editedFajr = applySalatReadingChange(dhuhr.nextData, "2026-01-02", 0, true, 5, [0, 0, 0, 0, 0]);
-  assert.equal(getEntryPage(editedFajr.nextData.readingEntries[1]), 5);
+  assert.equal(getEntryPage(editedFajr.nextData.readingEntries[1]), 1);
   assert.equal(getEntryPage(editedFajr.nextData.readingEntries[0]), 11);
   assert.equal(getReadingPlanPagesLogged(editedFajr.nextData), 15);
 

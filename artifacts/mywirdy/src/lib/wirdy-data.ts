@@ -406,7 +406,7 @@ export function getReadingPlanPagesLogged(
     if (
       !entry.salatKey
       || entry.date < data.readingPlan.startDate
-      || !Number.isInteger(entry.pagesLogged)
+      || !Number.isSafeInteger(entry.pagesLogged)
       || (entry.pagesLogged ?? 0) < 0
     ) continue;
     pagesBySalatKey.set(
@@ -415,7 +415,10 @@ export function getReadingPlanPagesLogged(
     );
   }
 
-  return [...pagesBySalatKey.values()].reduce((sum, pages) => sum + pages, 0);
+  return [...pagesBySalatKey.values()].reduce(
+    (sum, pages) => Math.min(Number.MAX_SAFE_INTEGER, sum + pages),
+    0,
+  );
 }
 
 function getPlanPagesBeforeSalatEntry(
@@ -438,7 +441,7 @@ function getPlanPagesBeforeSalatEntry(
     ) continue;
 
     const previous = pagesBySalatKey.get(entry.salatKey);
-    const pages = Number.isInteger(entry.pagesLogged) && (entry.pagesLogged ?? -1) >= 0
+    const pages = Number.isSafeInteger(entry.pagesLogged) && (entry.pagesLogged ?? -1) >= 0
       ? entry.pagesLogged ?? 0
       : 0;
     pagesBySalatKey.set(entry.salatKey, {
@@ -451,7 +454,7 @@ function getPlanPagesBeforeSalatEntry(
   return [...pagesBySalatKey.values()].reduce((sum, event) => {
     const occursBefore = event.date < date
       || (event.date === date && event.index < portionIndex);
-    return sum + (occursBefore ? event.pages : 0);
+    return Math.min(Number.MAX_SAFE_INTEGER, sum + (occursBefore ? event.pages : 0));
   }, 0);
 }
 
@@ -466,7 +469,7 @@ function getPlanStartingPage(entries: ReadingEntry[], planStartDate: string): nu
         || !Number.isInteger(index)
         || index < 0
         || index >= PORTION_NAMES.length
-        || !Number.isInteger(entry.pagesLogged)
+        || !Number.isSafeInteger(entry.pagesLogged)
         || (entry.pagesLogged ?? -1) < 0
       ) return [];
       return [{ entry, index }];
@@ -500,12 +503,16 @@ export function applySalatReadingChange(
   requestedPages: number,
   defaultTargets: number[],
 ): { nextData: WirdyData; resultingPage: number; actualPages: number } {
-  const clampedRequested = Math.min(TOTAL_MUSHAF_PAGES, Math.max(0, Math.floor(requestedPages)));
   const wrapsKhatms = (current.readingPlan?.completions ?? 1) > 1;
-  const pageAfterReading = (startPage: number, pages: number) =>
-    (((startPage + pages - 1) % TOTAL_MUSHAF_PAGES) + TOTAL_MUSHAF_PAGES)
-      % TOTAL_MUSHAF_PAGES
-      + 1;
+  const maxSessionPages = wrapsKhatms ? Number.MAX_SAFE_INTEGER : TOTAL_MUSHAF_PAGES;
+  const clampedRequested = Math.min(maxSessionPages, Math.max(0, Math.floor(requestedPages)));
+  const pageAfterReading = (startPage: number, pages: number) => {
+    const pageOffset = ((pages % TOTAL_MUSHAF_PAGES) + TOTAL_MUSHAF_PAGES) % TOTAL_MUSHAF_PAGES;
+    return (
+      ((startPage % TOTAL_MUSHAF_PAGES) + pageOffset - 1 + TOTAL_MUSHAF_PAGES)
+        % TOTAL_MUSHAF_PAGES
+    ) + 1;
+  };
   const currentChecks = current.portionChecks[date] ?? [false, false, false, false, false];
   const currentPagesArr = current.portionPages?.[date]
     ? [...current.portionPages[date]]
@@ -870,6 +877,7 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
       || !Number.isSafeInteger(plan.completions)
       || plan.completions < 1
       || !Number.isSafeInteger(TOTAL_MUSHAF_PAGES * plan.completions)
+      || !Number.isSafeInteger(TOTAL_MUSHAF_PAGES * plan.completions * plan.durationDays)
     ) {
       return false;
     }
@@ -900,7 +908,7 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && typeof entry.notes === "string"
     && (entry.salatKey === undefined || typeof entry.salatKey === "string")
     && (entry.juzNumber === undefined || (Number.isInteger(entry.juzNumber) && entry.juzNumber >= 1 && entry.juzNumber <= 30))
-    && (entry.pagesLogged === undefined || (Number.isInteger(entry.pagesLogged) && entry.pagesLogged >= 0 && entry.pagesLogged <= 604))
+    && (entry.pagesLogged === undefined || (Number.isSafeInteger(entry.pagesLogged) && entry.pagesLogged >= 0))
     && (entry.youtubeUrl === undefined || typeof entry.youtubeUrl === "string")
     && (entry.youtubeSeconds === undefined || entry.youtubeSeconds === null || (Number.isInteger(entry.youtubeSeconds) && entry.youtubeSeconds >= 0))
     && (entry.mp3Source === undefined || typeof entry.mp3Source === "string")
@@ -931,7 +939,7 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && Object.values(candidate.portionPages).every((pages) =>
       Array.isArray(pages)
       && pages.length === PORTION_NAMES.length
-      && pages.every((count) => Number.isInteger(count) && count >= 0 && count <= 604),
+       && pages.every((count) => Number.isSafeInteger(count) && count >= 0),
     )
   );
 

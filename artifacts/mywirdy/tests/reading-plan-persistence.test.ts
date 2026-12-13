@@ -133,6 +133,7 @@ check("invalid readingPlan IDs, types, dates, durations, and completion counts a
     withPlan({ durationDays: 0 }),
     withPlan({ durationDays: 1.5 }),
     withPlan({ durationDays: Number.MAX_SAFE_INTEGER + 1 }),
+    withPlan({ durationDays: Number.MAX_SAFE_INTEGER, completions: 1 }),
     withPlan({ completions: 0 }),
     withPlan({ completions: 1.5 }),
     withPlan({ completions: Number.MAX_SAFE_INTEGER }),
