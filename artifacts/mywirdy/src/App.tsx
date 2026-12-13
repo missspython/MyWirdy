@@ -27,6 +27,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import ReadingPlanOnboarding from "@/components/ReadingPlanOnboarding";
 import {
   applySalatReadingChange,
   buildYouTubeTimestampUrl,
@@ -53,30 +54,39 @@ import {
   TOTAL_AYAHS,
   TOTAL_MUSHAF_PAGES,
   type AudioBookmark,
+  type ReadingPlanSelection,
   type ReadingEntry,
   type WirdyData,
 } from "@/lib/wirdy-data";
 
 const STORAGE_KEY = "mywirdy-v1";
 
-type LoadResult = { data: WirdyData; error: string | null };
+type LoadResult = {
+  data: WirdyData;
+  error: string | null;
+  needsOnboarding: boolean;
+};
 
 function readSavedData(): LoadResult {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { data: EMPTY_DATA, error: null };
+    if (raw === null) {
+      return { data: EMPTY_DATA, error: null, needsOnboarding: true };
+    }
     const parsed: unknown = JSON.parse(raw);
     if (!isValidWirdyData(parsed)) {
       return {
         data: EMPTY_DATA,
         error: "Saved MyWirdy data has an unsupported format. Existing browser data was preserved.",
+        needsOnboarding: false,
       };
     }
-    return { data: parsed, error: null };
+    return { data: parsed, error: null, needsOnboarding: false };
   } catch {
     return {
       data: EMPTY_DATA,
       error: "MyWirdy could not read saved browser data. Existing data was preserved.",
+      needsOnboarding: false,
     };
   }
 }
@@ -85,7 +95,7 @@ function useWirdyData() {
   const [loaded, setLoaded] = useState<LoadResult>(readSavedData);
 
   useEffect(() => {
-    if (loaded.error) return;
+    if (loaded.error || loaded.needsOnboarding) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded.data));
     } catch {
@@ -97,13 +107,17 @@ function useWirdyData() {
   }, [loaded]);
 
   const update = (change: (data: WirdyData) => WirdyData) => {
-    setLoaded((current) => ({ ...current, data: change(current.data) }));
+    setLoaded((current) => ({
+      ...current,
+      data: change(current.data),
+      needsOnboarding: false,
+    }));
   };
 
   const reset = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
-      setLoaded({ data: EMPTY_DATA, error: null });
+      setLoaded({ data: EMPTY_DATA, error: null, needsOnboarding: false });
     } catch {
       setLoaded((current) => ({
         ...current,
@@ -115,7 +129,7 @@ function useWirdyData() {
   const importData = (next: WirdyData) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setLoaded({ data: next, error: null });
+      setLoaded({ data: next, error: null, needsOnboarding: false });
       return true;
     } catch {
       setLoaded((current) => ({
@@ -126,7 +140,14 @@ function useWirdyData() {
     }
   };
 
-  return { data: loaded.data, error: loaded.error, update, reset, importData };
+  return {
+    data: loaded.data,
+    error: loaded.error,
+    needsOnboarding: loaded.needsOnboarding,
+    update,
+    reset,
+    importData,
+  };
 }
 
 type SurahProgress = ReturnType<typeof getOverallProgress>["surahs"][number];
@@ -142,7 +163,7 @@ type ActiveModal =
   | "profile";
 
 function App() {
-  const { data, error, update, reset, importData } = useWirdyData();
+  const { data, error, needsOnboarding, update, reset, importData } = useWirdyData();
 
   const progress = useMemo(() => getOverallProgress(data.readingEntries), [data.readingEntries]);
   const juzSchedule = useMemo(() => getJuzSchedule(), []);
@@ -538,6 +559,16 @@ function App() {
       ? `${getSurah(activeLogPageRange.startSurahId).name} ${activeLogPageRange.startAyah}–${activeLogPageRange.endAyah}`
       : `${getSurah(activeLogPageRange.startSurahId).name} ${activeLogPageRange.startAyah} – ${getSurah(activeLogPageRange.endSurahId).name} ${activeLogPageRange.endAyah}`;
   const selectedAudioSurah = getSurah(Number(audioSurahId));
+
+  if (needsOnboarding) {
+    return (
+      <ReadingPlanOnboarding
+        onComplete={(readingPlan: ReadingPlanSelection) =>
+          update((current) => ({ ...current, readingPlan }))
+        }
+      />
+    );
+  }
 
   return (
     <div className="journal-app">

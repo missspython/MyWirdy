@@ -193,10 +193,20 @@ export type AudioBookmark = {
   notes: string;
 };
 
+export type ReadingPlanSelection = {
+  scheduleId: "29-day-surah" | "monthly-juz" | "7-day-quran" | "custom";
+  scheduleType: "surah-grouped" | "juz-by-juz" | "weekly-surah" | "custom";
+  startDate: string;
+  durationDays: number;
+  completions: number;
+};
+
 export type WirdyData = {
   version: 1;
   readingEntries: ReadingEntry[];
   audioBookmarks: AudioBookmark[];
+  /** Optional to preserve compatibility with existing version-1 saves and backups. */
+  readingPlan?: ReadingPlanSelection;
   goalStartDate: string | null;
   portionTargets: number[];
   portionChecks: Record<string, boolean[]>;
@@ -711,6 +721,42 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     || (candidate.goalStartDate !== null && !isValidDateString(candidate.goalStartDate))
   ) return false;
 
+  const validReadingPlan = candidate.readingPlan === undefined || (() => {
+    const plan = candidate.readingPlan;
+    if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
+
+    const scheduleTypes = {
+      "29-day-surah": "surah-grouped",
+      "monthly-juz": "juz-by-juz",
+      "7-day-quran": "weekly-surah",
+      custom: "custom",
+    } as const;
+    const expectedType = scheduleTypes[plan.scheduleId as keyof typeof scheduleTypes];
+    if (
+      !expectedType
+      || plan.scheduleType !== expectedType
+      || !isValidDateString(plan.startDate)
+      || !Number.isSafeInteger(plan.durationDays)
+      || plan.durationDays < 1
+      || !Number.isSafeInteger(plan.completions)
+      || plan.completions < 1
+      || !Number.isSafeInteger(TOTAL_MUSHAF_PAGES * plan.completions)
+    ) {
+      return false;
+    }
+
+    if (plan.scheduleId === "29-day-surah") {
+      return plan.durationDays === 29 && plan.completions === 1;
+    }
+    if (plan.scheduleId === "monthly-juz") {
+      return plan.durationDays === 30 && plan.completions === 1;
+    }
+    if (plan.scheduleId === "7-day-quran") {
+      return plan.durationDays === 7 && plan.completions === 1;
+    }
+    return plan.scheduleId === "custom";
+  })();
+
   const validReadingEntries = candidate.readingEntries.every((entry) =>
     Boolean(entry)
     && typeof entry.id === "string"
@@ -765,5 +811,10 @@ export function isValidWirdyData(value: unknown): value is WirdyData {
     && candidate.juzCompleted.every((n) => Number.isInteger(n) && n >= 1 && n <= 30)
   );
 
-  return validReadingEntries && validBookmarks && validChecks && validPortionPages && validJuzCompleted;
+  return validReadingPlan
+    && validReadingEntries
+    && validBookmarks
+    && validChecks
+    && validPortionPages
+    && validJuzCompleted;
 }
