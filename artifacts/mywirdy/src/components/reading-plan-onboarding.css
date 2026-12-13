@@ -209,6 +209,69 @@
   animation: rpo-rise 700ms 130ms cubic-bezier(.2,.7,.2,1) both;
 }
 
+.rpo-resume-section {
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rpo-border);
+}
+
+.rpo-resume-button {
+  display: flex;
+  width: 100%;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 15px;
+  border: 1px solid var(--rpo-orange);
+  border-radius: 14px;
+  background: var(--rpo-orange);
+  color: var(--rpo-ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.rpo-resume-button:hover {
+  transform: translateY(-1px);
+  background: #E86D15;
+}
+
+.rpo-resume-button:focus-visible {
+  outline: 3px solid rgba(244, 122, 31, 0.42);
+  outline-offset: 3px;
+}
+
+.rpo-resume-button > svg {
+  flex: 0 0 auto;
+}
+
+.rpo-resume-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rpo-resume-copy strong {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.rpo-resume-copy > span {
+  color: rgba(251, 248, 241, 0.88);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.rpo-resume-divider {
+  margin: 13px 0 0;
+  color: var(--rpo-taupe);
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 .rpo-schedule-fieldset,
 .rpo-preset-group {
   min-width: 0;
@@ -532,6 +595,24 @@
 }
 
 .rpo-submit:hover .rpo-submit-arrow {
+  transform: translateX(2px);
+}
+
+.rpo-submit-secondary {
+  border: 1px solid var(--rpo-border);
+  background: transparent;
+  color: var(--rpo-espresso);
+}
+
+.rpo-submit-secondary:hover {
+  background: var(--rpo-cream);
+}
+
+.rpo-submit-secondary .rpo-submit-arrow {
+  border-color: rgba(140, 119, 112, 0.45);
+}
+
+.rpo-submit-secondary:hover .rpo-submit-arrow {
   transform: translateX(2px);
 }
 

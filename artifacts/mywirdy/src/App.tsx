@@ -380,6 +380,7 @@ function App() {
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [search, setSearch] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isWelcomeScreen, setIsWelcomeScreen] = useState(true);
   const [scheduleChangeStep, setScheduleChangeStep] = useState<ScheduleChangeStep>(null);
   const [pendingScheduleSelection, setPendingScheduleSelection] = useState<ReadingPlanSelection | null>(null);
   const [scheduleFlowNotice, setScheduleFlowNotice] = useState("");
@@ -855,6 +856,33 @@ function App() {
         durationDays: SCHEDULE_OPTIONS.find((option) => option.id === "29-day-surah")?.defaultDurationDays ?? 29,
         completions: 1,
       };
+  const returningScheduleSelection = data.readingPlan
+    ? {
+        scheduleId: data.readingPlan.scheduleId,
+        scheduleType: data.readingPlan.scheduleType,
+        startDate: data.readingPlan.startDate,
+        durationDays: data.readingPlan.durationDays,
+        completions: data.readingPlan.completions,
+      }
+    : undefined;
+  const handleReturningScheduleSelection = (selection: ReadingPlanSelection) => {
+    const currentPlan = data.readingPlan;
+    if (
+      currentPlan
+      && currentPlan.scheduleId === selection.scheduleId
+      && currentPlan.scheduleType === selection.scheduleType
+      && currentPlan.startDate === selection.startDate
+      && currentPlan.durationDays === selection.durationDays
+      && currentPlan.completions === selection.completions
+    ) {
+      setIsWelcomeScreen(false);
+      return;
+    }
+    setPendingScheduleSelection(selection);
+    setScheduleFlowNotice("");
+    setIsWelcomeScreen(false);
+    setScheduleChangeStep("choosing");
+  };
 
   const visibleSurahs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -892,9 +920,10 @@ function App() {
   if (needsOnboarding) {
     return (
       <ReadingPlanOnboarding
-        onComplete={(readingPlan: ReadingPlanSelection) =>
+        onComplete={(readingPlan: ReadingPlanSelection) => {
+          setIsWelcomeScreen(false);
           update((current) => ({ ...current, readingPlan }))
-        }
+        }}
       />
     );
   }
@@ -910,6 +939,17 @@ function App() {
           setScheduleFlowNotice("");
           setScheduleChangeStep("choosing");
         }}
+      />
+    );
+  }
+
+  if (isWelcomeScreen) {
+    return (
+      <ReadingPlanOnboarding
+        returningUser
+        initialSelection={returningScheduleSelection}
+        onResume={() => setIsWelcomeScreen(false)}
+        onComplete={handleReturningScheduleSelection}
       />
     );
   }

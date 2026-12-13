@@ -8,6 +8,8 @@ type Props = {
   onComplete(selection: ReadingPlanSelection): void;
   initialSelection?: Pick<ReadingPlanSelection, "scheduleId" | "scheduleType" | "durationDays" | "completions" | "startDate">;
   onCancel?: () => void;
+  onResume?: () => void;
+  returningUser?: boolean;
   changeMode?: boolean;
 };
 
@@ -27,6 +29,8 @@ export function ReadingPlanOnboarding({
   onComplete,
   initialSelection,
   onCancel,
+  onResume,
+  returningUser = false,
   changeMode = false,
 }: Props) {
   const initialDurationIsPreset = initialSelection
@@ -148,7 +152,9 @@ export function ReadingPlanOnboarding({
             <p className="rpo-subtitle">
               {changeMode
                 ? "Select a new schedule, then choose how to handle your existing reading records."
-                : "Select a reading schedule to begin your journey through the Quran."}
+                : returningUser
+                  ? "Welcome back. Resume where you left off, or choose a different schedule."
+                  : "Select a reading schedule to begin your journey through the Quran."}
             </p>
             <div className="rpo-intro-rule" />
             <div className="rpo-personal-note">
@@ -158,6 +164,27 @@ export function ReadingPlanOnboarding({
           </section>
 
           <form className="rpo-form" onSubmit={handleSubmit} noValidate>
+            {onResume && (
+              <div className="rpo-resume-section">
+                <button
+                  type="button"
+                  className="rpo-resume-button"
+                  onClick={onResume}
+                  data-testid="button-resume-mywirdy"
+                >
+                  <span className="rpo-resume-copy">
+                    <strong>Resume MyWirdy</strong>
+                    <span>
+                      {initialSelection
+                        ? "Continue your plan from your saved reading position."
+                        : "Open your existing tracker and saved records."}
+                    </span>
+                  </span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+                <p className="rpo-resume-divider">Or choose a different schedule</p>
+              </div>
+            )}
             <fieldset className="rpo-schedule-fieldset">
               <legend className="rpo-section-label">
                 <span className="rpo-step">01</span>
@@ -177,6 +204,9 @@ export function ReadingPlanOnboarding({
                       checked={scheduleId === option.id}
                       onChange={() => {
                         setScheduleId(option.id);
+                        if (returningUser && initialSelection && option.id !== initialSelection.scheduleId) {
+                          setStartDate(todayLocalDate());
+                        }
                         setError("");
                       }}
                       data-testid={`input-schedule-${option.id}`}
@@ -316,13 +346,25 @@ export function ReadingPlanOnboarding({
             <p className="rpo-settings-note" data-testid="text-settings-note">
               {changeMode
                 ? "Your current data will not change until you choose and confirm how to continue."
-                : "You can change your reading schedule later in Settings."}
+                : returningUser
+                  ? "Your saved reading records and position stay unchanged unless you choose a schedule change."
+                  : "You can change your reading schedule later in Settings."}
             </p>
 
             {error && <p className="rpo-error" role="alert" data-testid="status-onboarding-error">{error}</p>}
 
-            <button className="rpo-submit" type="submit" data-testid="button-begin-reading">
-              <span>{changeMode ? "Continue to plan options" : "Begin my reading"}</span>
+            <button
+              className={`rpo-submit${returningUser && !changeMode ? " rpo-submit-secondary" : ""}`}
+              type="submit"
+              data-testid="button-begin-reading"
+            >
+              <span>
+                {changeMode
+                  ? "Continue to plan options"
+                  : returningUser
+                    ? scheduleId ? "Continue with selected schedule" : "Choose a schedule"
+                    : "Begin my reading"}
+              </span>
               <span className="rpo-submit-arrow" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.8} /></span>
             </button>
           </form>
