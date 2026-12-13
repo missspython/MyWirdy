@@ -2256,6 +2256,26 @@ function App() {
                 Juz {selectedTafsirJuz.number} covers {selectedTafsirJuz.rangeLabel} ({selectedTafsirJuz.verseCount} Ayahs).
                 The videos cover whole Surahs; find your place within each video.
               </DialogDescription>
+              <details className="tafsir-about">
+                <summary
+                  className="tafsir-about-summary"
+                  aria-controls="about-this-tafsir-content"
+                >
+                  <span>About this Tafsir</span>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </summary>
+                <div className="tafsir-about-content" id="about-this-tafsir-content">
+                  <p className="tafsir-about-title">
+                    <strong>Al-Mukhtasar fī Tafsīr al-Qurʾān al-Karīm</strong>
+                  </p>
+                  <p className="tafsir-about-arabic" lang="ar" dir="rtl">
+                    المختصر في تفسير القرآن الكريم
+                  </p>
+                  <p className="tafsir-about-copy">
+                    A concise, abridged compilation of Quranic tafsir, recommended by Shaykh ʿAbd al-ʿAzīz Āl al-Shaykh (رحمه الله) and Shaykh Ṣāliḥ Āl al-Shaykh.
+                  </p>
+                </div>
+              </details>
               <div className="tafsir-surah-list" aria-label={`Surahs included in Juz ${selectedTafsirJuz.number}`}>
                 {selectedTafsirSegments.map((segment) => (
                   <section
