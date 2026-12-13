@@ -1252,7 +1252,7 @@ function App() {
                 >
                   Contemplate this Juz
                 </button>
-              ) : !isMonthlyJuzSchedule ? (
+              ) : (
                 <button
                   type="button"
                   className="pill-btn pill-soft-orange"
@@ -1260,9 +1260,11 @@ function App() {
                   aria-haspopup="dialog"
                   data-testid="button-todays-portion"
                 >
-                  Today&apos;s Portion
+                  {data.readingPlan && data.readingPlan.scheduleId !== "monthly-juz"
+                    ? "Today's Portion"
+                    : "Contemplate Juz"}
                 </button>
-              ) : null}
+              )}
 
               <div className="target-footer-right">
                 <span className="cycle-label">
@@ -2251,7 +2253,7 @@ function App() {
               <p className="card-label">JUZ {selectedTafsirJuz.number}</p>
               <DialogTitle className="j-modal-title">Contemplate this Juz</DialogTitle>
               <DialogDescription className="j-modal-desc">
-                {selectedTafsirJuz.title} · Ayahs {selectedTafsirJuz.rangeLabel} · {selectedTafsirJuz.verseCount} Ayahs.
+                Juz {selectedTafsirJuz.number} covers {selectedTafsirJuz.rangeLabel} ({selectedTafsirJuz.verseCount} Ayahs).
                 The videos cover whole Surahs; find your place within each video.
               </DialogDescription>
               <div className="tafsir-surah-list" aria-label={`Surahs included in Juz ${selectedTafsirJuz.number}`}>
