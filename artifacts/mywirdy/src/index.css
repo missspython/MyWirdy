@@ -948,6 +948,12 @@ textarea:focus-visible {
   color: var(--espresso) !important;
 }
 
+@media (max-width: 479px) {
+  .dialog-title-close-safe {
+    padding-right: 3rem;
+  }
+}
+
 .j-modal-desc {
   font-size: 0.9375rem !important;
   color: var(--taupe-dark) !important;
