@@ -133,6 +133,7 @@ type SurahProgress = ReturnType<typeof getOverallProgress>["surahs"][number];
 type ActiveModal =
   | null
   | "log"
+  | "salat"
   | "audio"
   | "rewards"
   | "contemplate"
@@ -206,6 +207,11 @@ function App() {
   const [logNotes, setLogNotes] = useState("");
   const [logError, setLogError] = useState("");
 
+  // Daily Salah page-entry modal state
+  const [activeSalatIndex, setActiveSalatIndex] = useState<number | null>(null);
+  const [salatPagesInput, setSalatPagesInput] = useState("0");
+  const [salatLogError, setSalatLogError] = useState("");
+
   // Audio Progress modal state
   const [audioType, setAudioType] = useState<"youtube" | "audio">("youtube");
   const [audioSource, setAudioSource] = useState("");
@@ -246,75 +252,86 @@ function App() {
     setActiveModal("log");
   };
 
-  const setSalatPages = (index: number, rawPages: number) => {
-    const nextPages = Math.min(TOTAL_MUSHAF_PAGES, Math.max(0, Math.floor(rawPages)));
-    const isCurrentlyDone = Boolean(todayChecks[index]);
-    if (isCurrentlyDone) {
+  const openSalatLog = (index: number) => {
+    setActiveSalatIndex(index);
+    setSalatPagesInput(
+      todayChecks[index]
+        ? String(todayPortionPages[index] ?? portionTargets[index] ?? 0)
+        : "0",
+    );
+    setSalatLogError("");
+    setActiveModal("salat");
+  };
+
+  const handleSaveSalatLog = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSalatLogError("");
+    if (activeSalatIndex === null) return;
+
+    const pages = Number(salatPagesInput);
+    if (
+      salatPagesInput.trim() === ""
+      || !Number.isInteger(pages)
+      || pages < 0
+      || pages > TOTAL_MUSHAF_PAGES
+    ) {
+      setSalatLogError(`Enter a whole number from 0 to ${TOTAL_MUSHAF_PAGES}.`);
+      return;
+    }
+
+    const wasLogged = Boolean(todayChecks[activeSalatIndex]);
+    if (pages === 0) {
       const result = applySalatReadingChange(
         data,
         today,
-        index,
-        nextPages > 0,
-        nextPages,
+        activeSalatIndex,
+        false,
+        0,
         portionTargets,
       );
-      update(() => result.nextData);
-      if (nextPages === 0) {
-        setToastMessage(
-          `Removed ${PORTION_NAMES[index]} log · Position updated to Page ${result.resultingPage}.`,
-        );
-      } else {
-        const range = getMushafPageRange(result.resultingPage);
-        const endSurah = getSurah(range.endSurahId);
-        setToastMessage(
-          `${PORTION_NAMES[index]} updated (${result.actualPages} ${result.actualPages === 1 ? "page" : "pages"}) · Now at ${endSurah.name} ${range.endAyah} (Page ${result.resultingPage}).`,
-        );
-      }
-      return;
-    }
-
-    update((current) => {
-      const existingPages = current.portionPages?.[today]
-        ? [...current.portionPages[today]]
-        : [...portionTargets];
-      existingPages[index] = nextPages;
-      return {
-        ...current,
-        portionPages: { ...(current.portionPages ?? {}), [today]: existingPages },
-      };
-    });
-  };
-
-  const toggleSalatPortion = (index: number) => {
-    const isCurrentlyDone = Boolean(todayChecks[index]);
-    const pagesCount = todayPortionPages[index] ?? portionTargets[index] ?? 0;
-
-    if (!isCurrentlyDone) {
-      if (pagesCount <= 0) {
-        setToastMessage(`Enter at least 1 page for ${PORTION_NAMES[index]} before logging.`);
-        return;
-      }
-      if (currentPage >= TOTAL_MUSHAF_PAGES) {
-        setToastMessage("All 604 pages are already completed.");
-        return;
-      }
-      const result = applySalatReadingChange(data, today, index, true, pagesCount, portionTargets);
-      update(() => result.nextData);
-      const range = getMushafPageRange(result.resultingPage);
-      const endSurah = getSurah(range.endSurahId);
+      const savedPages = [
+        ...(result.nextData.portionPages?.[today] ?? portionTargets),
+      ];
+      savedPages[activeSalatIndex] = 0;
+      update(() => ({
+        ...result.nextData,
+        portionPages: {
+          ...(result.nextData.portionPages ?? {}),
+          [today]: savedPages,
+        },
+      }));
       setToastMessage(
-        `${PORTION_NAMES[index]} logged (+${result.actualPages} ${result.actualPages === 1 ? "page" : "pages"}) · Now at ${endSurah.name} ${range.endAyah} (Page ${result.resultingPage}).`,
+        `${PORTION_NAMES[activeSalatIndex]} saved as 0 pages · ${
+          result.resultingPage > 0
+            ? `Position now Page ${result.resultingPage}.`
+            : "No reading position remains."
+        }`,
       );
+      setActiveModal(null);
       return;
     }
 
-    const result = applySalatReadingChange(data, today, index, false, pagesCount, portionTargets);
-    update(() => result.nextData);
-    setToastMessage(
-      result.resultingPage > 0
-        ? `Removed ${PORTION_NAMES[index]} log · Position updated to Page ${result.resultingPage}.`
-        : `Removed ${PORTION_NAMES[index]} log · Position reset to Page 0.`,
+    const result = applySalatReadingChange(
+      data,
+      today,
+      activeSalatIndex,
+      true,
+      pages,
+      portionTargets,
     );
+    if (result.actualPages === 0) {
+      setSalatLogError("No pages remain to log; your reading position is already at page 604.");
+      return;
+    }
+
+    update(() => result.nextData);
+    const range = getMushafPageRange(result.resultingPage);
+    const endSurah = getSurah(range.endSurahId);
+    const action = wasLogged ? "updated" : "logged";
+    setToastMessage(
+      `${PORTION_NAMES[activeSalatIndex]} ${action} (${result.actualPages} ${result.actualPages === 1 ? "page" : "pages"}) · Now at ${endSurah.name} ${range.endAyah} (Page ${result.resultingPage}).`,
+    );
+    setActiveModal(null);
   };
 
   const handleSaveReading = (event: React.FormEvent<HTMLFormElement>) => {
@@ -666,13 +683,14 @@ function App() {
           <article className="j-card salat-card">
             <div className="card-label-row">
               <p className="card-label">DAILY SALAT READING LOG</p>
-              <span className="salat-sync-note">Updates 604-page tally</span>
+              <span className="salat-sync-note">{todayTarget} PGS DAILY TARGET</span>
             </div>
             <div className="salat-columns" role="group" aria-label="Daily Salat reading pages">
               {PORTION_NAMES.map((name, index) => {
                 const isDone = Boolean(todayChecks[index]);
                 const targetPgs = portionTargets[index];
                 const pagesCount = todayPortionPages[index] ?? targetPgs;
+                const hasZeroPageLog = !isDone && pagesCount === 0;
                 const slug = name.toLowerCase();
                 return (
                   <div className="salat-col" key={name}>
@@ -680,58 +698,17 @@ function App() {
                     <button
                       type="button"
                       className={`salat-plus-btn${isDone ? " is-done" : ""}`}
-                      onClick={() => toggleSalatPortion(index)}
-                      aria-pressed={isDone}
-                      aria-label={`${name}: ${isDone ? `${pagesCount} pages logged, click to undo` : `Log ${pagesCount} pages`}`}
+                      onClick={() => openSalatLog(index)}
+                      aria-haspopup="dialog"
+                      aria-label={`${isDone ? "Edit" : "Log"} ${name} reading`}
                       data-testid={`button-salat-${slug}`}
                     >
                       {isDone ? <Check size={18} strokeWidth={2.2} /> : <Plus size={18} strokeWidth={2} />}
                     </button>
-                    <div className="salat-stepper" aria-label={`${name} pages count`}>
-                      <button
-                        type="button"
-                        className="salat-step-btn"
-                        onClick={() => setSalatPages(index, Math.max(0, pagesCount - 1))}
-                        disabled={pagesCount <= 0}
-                        aria-label={`Decrease ${name} pages`}
-                        data-testid={`button-salat-dec-${slug}`}
-                      >
-                        <Minus size={12} strokeWidth={2.2} aria-hidden="true" />
-                      </button>
-                      <input
-                        type="number"
-                        min={0}
-                        max={TOTAL_MUSHAF_PAGES}
-                        inputMode="numeric"
-                        className="salat-page-input"
-                        value={pagesCount}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          if (raw === "") {
-                            setSalatPages(index, 0);
-                            return;
-                          }
-                          const parsed = Number(raw);
-                          if (Number.isFinite(parsed)) {
-                            setSalatPages(index, parsed);
-                          }
-                        }}
-                        aria-label={`${name} pages read`}
-                        data-testid={`input-salat-pages-${slug}`}
-                      />
-                      <button
-                        type="button"
-                        className="salat-step-btn"
-                        onClick={() => setSalatPages(index, Math.min(TOTAL_MUSHAF_PAGES, pagesCount + 1))}
-                        disabled={pagesCount >= TOTAL_MUSHAF_PAGES}
-                        aria-label={`Increase ${name} pages`}
-                        data-testid={`button-salat-inc-${slug}`}
-                      >
-                        <Plus size={12} strokeWidth={2.2} aria-hidden="true" />
-                      </button>
-                    </div>
-                    <span className={`salat-pgs-count${isDone ? " is-done" : ""}`}>
-                      {isDone ? "Logged" : `Goal ${targetPgs}`}
+                    <span className={`salat-pgs-count${isDone || hasZeroPageLog ? " is-done" : ""}`}>
+                      {isDone || hasZeroPageLog
+                        ? `${pagesCount}/${targetPgs} PGS`
+                        : `${targetPgs} PGS`}
                     </span>
                   </div>
                 );
@@ -905,8 +882,89 @@ function App() {
       </main>
 
       {/* MODAL 1: LOG PROGRESS */}
-      <Dialog open={activeModal === "log"} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="j-modal" data-testid="dialog-log-progress">
+      <Dialog
+        open={activeModal === "log" || activeModal === "salat"}
+        onOpenChange={(open) => !open && setActiveModal(null)}
+      >
+        <DialogContent
+          className={`j-modal${activeModal === "salat" ? " salat-entry-modal" : ""}`}
+          overlayClassName={activeModal === "salat" ? "salat-entry-overlay" : undefined}
+          data-testid={activeModal === "salat" ? "dialog-salat-entry" : "dialog-log-progress"}
+        >
+          {activeModal === "salat" ? (
+            <>
+              <DialogTitle className="j-modal-title salat-entry-title">
+                Log {activeSalatIndex === null ? "Salah" : PORTION_NAMES[activeSalatIndex]}
+              </DialogTitle>
+              <DialogDescription className="j-modal-desc salat-entry-description">
+                Save the pages read for this prayer. Your reading position will update with the shared page tally.
+              </DialogDescription>
+              <form className="salat-entry-form" onSubmit={handleSaveSalatLog}>
+                <label className="salat-entry-field">
+                  <span>PAGES READ THIS SESSION</span>
+                  <div className="salat-number-control">
+                    <input
+                      autoFocus
+                      className="salat-number-input"
+                      type="number"
+                      min={0}
+                      max={TOTAL_MUSHAF_PAGES}
+                      step={1}
+                      inputMode="numeric"
+                      value={salatPagesInput}
+                      onChange={(event) => setSalatPagesInput(event.target.value)}
+                      aria-label="Pages read this session"
+                      data-testid="input-salat-session-pages"
+                    />
+                    <div className="salat-number-stepper" aria-label="Adjust pages read">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSalatPagesInput((value) =>
+                            String(Math.min(TOTAL_MUSHAF_PAGES, (Number(value) || 0) + 1)),
+                          )
+                        }
+                        aria-label="Increase pages read"
+                        disabled={Number(salatPagesInput) >= TOTAL_MUSHAF_PAGES}
+                      >
+                        <Plus size={17} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSalatPagesInput((value) => String(Math.max(0, (Number(value) || 0) - 1)))
+                        }
+                        aria-label="Decrease pages read"
+                        disabled={Number(salatPagesInput) <= 0}
+                      >
+                        <Minus size={17} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </label>
+                <p className="salat-entry-target">
+                  Suggested target: {activeSalatIndex === null ? 0 : portionTargets[activeSalatIndex]} pages
+                </p>
+                {salatLogError && <p className="j-error salat-entry-error" role="alert">{salatLogError}</p>}
+                <button
+                  type="submit"
+                  className="salat-confirm-btn"
+                  data-testid="button-confirm-salat-log"
+                >
+                  CONFIRM DAILY LOG
+                </button>
+                <button
+                  type="button"
+                  className="salat-cancel-btn"
+                  onClick={() => setActiveModal(null)}
+                  data-testid="button-cancel-salat-log"
+                >
+                  Cancel without saving
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
           <DialogTitle className="j-modal-title">Log Reading Progress</DialogTitle>
           <DialogDescription className="j-modal-desc">
             Enter either the Surah &amp; Ayah or the Madinah Mushaf page where you stopped. Both stay synced to your shared 604-page tally.
@@ -1065,6 +1123,8 @@ function App() {
                 })}
               </div>
             </div>
+          )}
+            </>
           )}
         </DialogContent>
       </Dialog>

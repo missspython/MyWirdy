@@ -186,4 +186,30 @@ check("reading progress and Salah page calculations use QCF V2 boundaries", () =
   );
 });
 
-console.log(`QCF V2 pagination checks passed: ${testsPassed}`);
+check("a Salah session can be saved and edited without duplicating pages", () => {
+  const date = "2026-01-02";
+  const targets = [4, 4, 4, 4, 4];
+  const created = applySalatReadingChange(EMPTY_DATA, date, 0, true, 2, targets);
+  assert.equal(created.actualPages, 2);
+  assert.equal(created.resultingPage, 2);
+  assert.equal(created.nextData.readingEntries.length, 1);
+  assert.equal(created.nextData.portionChecks[date][0], true);
+
+  const increased = applySalatReadingChange(created.nextData, date, 0, true, 5, targets);
+  assert.equal(increased.actualPages, 5);
+  assert.equal(increased.resultingPage, 5);
+  assert.equal(increased.nextData.readingEntries.length, 1);
+
+  const reduced = applySalatReadingChange(increased.nextData, date, 0, true, 3, targets);
+  assert.equal(reduced.actualPages, 3);
+  assert.equal(reduced.resultingPage, 3);
+  assert.equal(reduced.nextData.readingEntries.length, 1);
+  assert.equal(reduced.nextData.readingEntries[0].pagesLogged, 3);
+
+  const cleared = applySalatReadingChange(reduced.nextData, date, 0, false, 0, targets);
+  assert.equal(cleared.nextData.readingEntries.length, 0);
+  assert.equal(cleared.nextData.portionChecks[date][0], false);
+  assert.equal(cleared.resultingPage, 0);
+});
+
+console.log(`QCF V2 pagination and Salah session checks passed: ${testsPassed}`);

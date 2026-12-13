@@ -434,26 +434,33 @@ textarea:focus-visible {
   flex-direction: column;
   justify-content: space-between;
   gap: 20px;
+  padding: 30px 28px;
+  border-radius: 28px;
+  background: #F8F3EB;
+  border-color: #EEE6DC;
+  box-shadow: none;
 }
 
 .salat-sync-note {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 600;
   color: var(--taupe);
   white-space: nowrap;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .salat-columns {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .salat-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -466,21 +473,22 @@ textarea:focus-visible {
 
 .salat-plus-btn {
   display: inline-grid;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   place-items: center;
-  border-radius: 15px;
+  border-radius: 18px;
   border: 1px solid var(--border-warm);
-  background: var(--bg-control);
+  background: #FFFCF7;
   color: var(--taupe-dark);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .salat-plus-btn:hover {
   background: var(--orange-soft);
   border-color: #f3cfb1;
   color: var(--orange-text);
+  transform: translateY(-1px);
 }
 
 .salat-plus-btn.is-done {
@@ -489,67 +497,13 @@ textarea:focus-visible {
   color: var(--orange);
 }
 
-.salat-stepper {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-warm);
-  background: var(--bg-control);
-  border-radius: 10px;
-  padding: 2px;
-  gap: 1px;
-  max-width: 100%;
-}
-
-.salat-step-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 24px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--taupe-dark);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-  flex-shrink: 0;
-}
-
-.salat-step-btn:hover:not(:disabled) {
-  background: var(--orange-soft);
-  color: var(--orange-text);
-}
-
-.salat-step-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.salat-page-input {
-  width: 30px;
-  height: 24px;
-  border: 0;
-  background: transparent;
-  text-align: center;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--espresso);
-  font-variant-numeric: tabular-nums;
-  padding: 0;
-  -moz-appearance: textfield;
-}
-
-.salat-page-input::-webkit-outer-spin-button,
-.salat-page-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
 .salat-pgs-count {
-  font-size: 0.72rem;
+  min-height: 18px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--taupe);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .salat-pgs-count.is-done {
@@ -997,6 +951,171 @@ textarea:focus-visible {
   gap: 10px;
 }
 
+.salat-entry-overlay {
+  background: rgba(43, 32, 25, 0.48) !important;
+  backdrop-filter: blur(5px);
+}
+
+.salat-entry-modal {
+  width: min(575px, calc(100vw - 32px)) !important;
+  max-width: 575px !important;
+  padding: 42px clamp(24px, 5vw, 52px) !important;
+  border-radius: 44px !important;
+  gap: 14px !important;
+  text-align: center;
+}
+
+.salat-entry-title {
+  margin: 0 auto;
+  font-size: 2rem !important;
+  font-weight: 700 !important;
+  text-align: center;
+}
+
+.salat-entry-description {
+  max-width: 390px;
+  margin: 0 auto 4px !important;
+  text-align: center;
+}
+
+.salat-entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.salat-entry-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.salat-entry-field > span {
+  color: var(--taupe);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+}
+
+.salat-number-control {
+  display: flex;
+  align-items: center;
+  min-height: 135px;
+  border: 3px solid var(--orange);
+  border-radius: 35px;
+  background: #FFFEFC;
+  overflow: hidden;
+  transition: box-shadow 0.15s ease;
+}
+
+.salat-number-control:focus-within {
+  box-shadow: 0 0 0 4px rgba(244, 122, 31, 0.13);
+}
+
+.salat-number-input {
+  width: 100%;
+  min-width: 0;
+  height: 125px;
+  padding: 0 0 0 42px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--espresso);
+  font-size: 3.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.salat-number-input::-webkit-outer-spin-button,
+.salat-number-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.salat-number-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px 14px 12px 8px;
+}
+
+.salat-number-stepper button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  background: var(--bg-page);
+  color: var(--taupe-dark);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.salat-number-stepper button:hover:not(:disabled) {
+  background: var(--orange-soft);
+  color: var(--orange-text);
+}
+
+.salat-number-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.salat-entry-target {
+  margin: -4px 0 2px;
+  color: var(--taupe);
+  font-size: 0.875rem;
+}
+
+.salat-entry-error {
+  text-align: left;
+}
+
+.salat-confirm-btn {
+  width: 100%;
+  min-height: 62px;
+  margin-top: 4px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 24px;
+  background: #C74408;
+  box-shadow: 0 6px 14px rgba(120, 51, 14, 0.16);
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.salat-confirm-btn:hover {
+  background: #AE3905;
+  box-shadow: 0 8px 18px rgba(120, 51, 14, 0.2);
+  transform: translateY(-1px);
+}
+
+.salat-cancel-btn {
+  align-self: center;
+  min-height: 38px;
+  padding: 4px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--taupe-dark);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.salat-cancel-btn:hover {
+  color: var(--orange-text);
+}
+
 .j-empty-copy {
   margin: 0;
   font-size: 0.875rem;
@@ -1291,10 +1410,36 @@ textarea:focus-visible {
     gap: 14px 8px;
   }
 
+  .salat-card {
+    padding: 24px 18px;
+    border-radius: 24px;
+  }
+
   .salat-plus-btn {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+  }
+
+  .salat-entry-modal {
+    width: calc(100vw - 24px) !important;
+    padding: 34px 22px !important;
+    border-radius: 34px !important;
+  }
+
+  .salat-entry-title {
+    font-size: 1.7rem !important;
+  }
+
+  .salat-number-control {
+    min-height: 116px;
+    border-radius: 30px;
+  }
+
+  .salat-number-input {
+    height: 108px;
+    padding-left: 24px;
+    font-size: 2.75rem;
   }
 
   .surah-item-row {
