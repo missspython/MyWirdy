@@ -159,7 +159,7 @@ export function ReadingPlanOnboarding({
             </h1>
             {!changeMode ? (
               <div className="rpo-value-block" data-testid="welcome-value-statement">
-                <h2 className="rpo-value-heading">Build a steady Quran reading rhythm.</h2>
+                <h2 className="rpo-value-heading">Build a steady Quran reading schedule.</h2>
                 <p className="rpo-subtitle">
                   Choose a reading plan, track your progress across the five Salah, and keep your place in your Quran journey.
                 </p>
