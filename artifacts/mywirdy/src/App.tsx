@@ -902,7 +902,6 @@ function App() {
   return (
     <div className="journal-app">
       <a className="skip-link" href="#dashboard-main">Skip to main content</a>
-
       {/* Slim Horizontal Header */}
       <header className="journal-header">
         <div className="journal-container header-row">
@@ -938,7 +937,6 @@ function App() {
           </div>
         </div>
       </header>
-
       <main className="journal-container dashboard-main" id="dashboard-main">
         {error && (
           <div className="notice-strip notice-warn" role="alert">
@@ -1189,7 +1187,7 @@ function App() {
         >
           <div className="inline-plan-heading">
             <div>
-              <p className="card-label">YOUR READING RHYTHM</p>
+              <p className="card-label">YOUR READING path</p>
               <h2 id="inline-plan-title">{data.readingPlan ? scheduleOption?.name ?? "Reading Plan" : "30-Day Reading Plan"}</h2>
               <p className="inline-plan-summary">
                 {data.readingPlan
@@ -1527,7 +1525,6 @@ function App() {
           </aside>
         </section>
       </main>
-
       {/* MODAL 1: LOG PROGRESS */}
       <Dialog
         open={activeModal === "log" || activeModal === "salat"}
@@ -1775,7 +1772,6 @@ function App() {
           )}
         </DialogContent>
       </Dialog>
-
       {/* MODAL 2: AUDIO PROGRESS (INDEPENDENT BOOKMARKS) */}
       <Dialog open={activeModal === "audio"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal j-modal-wide" data-testid="dialog-audio-progress">
@@ -1929,7 +1925,6 @@ function App() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* MODAL 3: REWARDS & GEMS */}
       <Dialog open={activeModal === "rewards"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal j-modal-wide" data-testid="dialog-rewards">
@@ -1969,7 +1964,6 @@ function App() {
           </div>
         </DialogContent>
       </Dialog>
-
       {/* MODAL 4: CONTEMPLATE JUZ */}
       <Dialog open={activeModal === "contemplate"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal" data-testid="dialog-contemplate">
@@ -2053,7 +2047,6 @@ function App() {
           )}
         </DialogContent>
       </Dialog>
-
       {/* MODAL 6: SETTINGS & BACKUP */}
       <Dialog open={activeModal === "settings"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal" aria-modal="true" data-testid="dialog-settings">
@@ -2140,7 +2133,6 @@ function App() {
           </div>
         </DialogContent>
       </Dialog>
-
       <Dialog
         open={scheduleChangeStep === "choosing" || scheduleChangeStep === "confirming-reset"}
         onOpenChange={(open) => !open && closeScheduleChangeFlow()}
@@ -2260,7 +2252,6 @@ function App() {
           )}
         </DialogContent>
       </Dialog>
-
       {/* MODAL 7: PROFILE / JOURNAL SUMMARY */}
       <Dialog open={activeModal === "profile"} onOpenChange={(o) => !o && setActiveModal(null)}>
         <DialogContent className="j-modal" data-testid="dialog-profile">
