@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "G7GE9-MgJQtbe9gtriWRc"
+uri = "file://research/notes.md"
+type = "text"
+title = "Research Notes: MyWirdy Tafsir Playlists"
+description = "Research scope, coverage checklist, and findings for the read-only Tafsir playlist review."
+logical_id = "57d9ab82-e910-4ff4-9986-1eb332802d28"
+content_hash = "sha256:7e88dc80cbc632f077afefad4ff13d6dd272b1b227b98a35c7b011f34d13c836"
+size = 2377
+mtime_ms = 1797187617337
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:3fd210b9-d839-4dc0-93d7-7963d33c460b/57d9ab82-e910-4ff4-9986-1eb332802d28/804e2801-eb62-4bad-8630-2af5535e5c23"
+storage_version_token = "1797187621642825"
+content_type = "text/markdown"
