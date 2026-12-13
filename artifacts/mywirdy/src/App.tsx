@@ -186,6 +186,14 @@ function formatDate(date: string): string {
   });
 }
 
+function formatPlanDayDate(startDate: string | null | undefined, day: number): string | null {
+  if (!startDate) return null;
+  const [year, month, date] = startDate.split("-").map(Number);
+  const result = new Date(year, month - 1, date);
+  result.setDate(result.getDate() + day - 1);
+  return result.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
 function useWirdyData() {
   const [loaded, setLoaded] = useState<LoadResult>(readSavedData);
 
@@ -253,7 +261,6 @@ type ActiveModal =
   | "audio"
   | "rewards"
   | "contemplate"
-  | "plan"
   | "settings"
   | "profile";
 
@@ -329,6 +336,9 @@ function App() {
   const currentPage = lastEntry ? getEntryPage(lastEntry) : 0;
   const remainingTotalPages = Math.max(0, TOTAL_MUSHAF_PAGES - currentPage);
   const totalPagePercentage = (currentPage / TOTAL_MUSHAF_PAGES) * 100;
+  const currentPhysicalCycleLabel = currentPage > 0
+    ? `Current physical cycle: page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
+    : `No reading position logged yet · ${TOTAL_MUSHAF_PAGES}-page physical cycle`;
 
   const salatPagesToday = todayChecks.reduce(
     (sum, checked, index) => sum + (checked ? (todayPortionPages[index] ?? portionTargets[index] ?? 0) : 0),
@@ -366,19 +376,46 @@ function App() {
       ? `Begins ${formatDate(data.readingPlan.startDate)}`
       : "Scheduled completion reached";
   })();
-
   // UI State
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [search, setSearch] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const schedulePlanForModal = useMemo(
-    () => activeModal === "plan"
-      && data.readingPlan
-      && data.readingPlan.durationDays <= 5_000
+  const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+  const [planWindowDay, setPlanWindowDay] = useState(1);
+  const [planJumpValue, setPlanJumpValue] = useState("");
+  const schedulePlanForInline = useMemo(
+    () => isPlanExpanded && data.readingPlan
       ? buildReadingSchedulePlan(data.readingPlan)
       : null,
-    [activeModal, data.readingPlan],
+    [isPlanExpanded, data.readingPlan],
   );
+  const planTotalDays = data.readingPlan?.durationDays ?? juzSchedule.length;
+  const planWindowSize = 12;
+  const planIdentity = data.readingPlan
+    ? [
+        data.readingPlan.scheduleId,
+        data.readingPlan.scheduleType,
+        data.readingPlan.startDate,
+        data.readingPlan.durationDays,
+        data.readingPlan.completions,
+        data.readingPlan.remainingPages ?? "",
+        data.readingPlan.startPage ?? "",
+        data.readingPlan.segmentId ?? "",
+      ].join("|")
+    : `legacy|${data.goalStartDate ?? ""}`;
+  useEffect(() => {
+    const preferredDay = readingPlanDay
+      ?? (schedulePhase === "complete" ? planTotalDays : activeDayNumber);
+    const day = Math.max(1, Math.min(preferredDay, planTotalDays));
+    setPlanWindowDay(day);
+    setPlanJumpValue(String(day));
+  }, [planIdentity, readingPlanDay, schedulePhase, planTotalDays, activeDayNumber]);
+  const visiblePlanStartDay = Math.min(planWindowDay, Math.max(1, planTotalDays));
+  const planStartDate = data.readingPlan?.startDate ?? data.goalStartDate;
+  const visiblePlanPortions = schedulePlanForInline?.portions.slice(
+    visiblePlanStartDay - 1,
+    visiblePlanStartDay - 1 + planWindowSize,
+  ) ?? [];
 
   // Log Progress modal state
   const [logSurahId, setLogSurahId] = useState("1");
@@ -1046,9 +1083,9 @@ function App() {
                     : ""}
                 </p>
               )}
-              {(isMultiKhatmPlan || isRemainingPagePlan) && (
+              {data.readingPlan && (
                 <p className="target-range" data-testid="text-current-cycle-page">
-                  Current physical cycle: Page {currentPage} of {TOTAL_MUSHAF_PAGES}
+                  {currentPhysicalCycleLabel}
                 </p>
               )}
             </div>
@@ -1067,20 +1104,246 @@ function App() {
 
               <div className="target-footer-right">
                 <span className="cycle-label">
-                  {data.readingPlan ? `${data.readingPlan.durationDays}-DAY PLAN` : "30-DAY CYCLE"}
+                  {scheduleOption?.name ?? "30-Day Juz Schedule"}
                 </span>
                 <button
                   type="button"
                   className="text-chevron-btn"
-                  onClick={() => setActiveModal("plan")}
+                  onClick={() => {
+                    const currentDay = readingPlanDay
+                      ?? (schedulePhase === "complete" ? planTotalDays : activeDayNumber);
+                    setPlanWindowDay(Math.max(1, Math.min(currentDay, planTotalDays)));
+                    setPlanJumpValue(String(Math.max(1, Math.min(currentDay, planTotalDays))));
+                    setIsPlanExpanded((expanded) => !expanded);
+                  }}
+                  aria-expanded={isPlanExpanded}
+                  aria-controls="reading-plan-inline"
                   data-testid="button-view-full-plan"
                 >
-                  <span>View Full Plan</span>
-                  <ChevronDown size={15} aria-hidden="true" />
+                  <span>{isPlanExpanded ? "Hide Full Plan" : "View Full Plan"}</span>
+                  <ChevronDown className={isPlanExpanded ? "is-rotated" : ""} size={15} aria-hidden="true" />
                 </button>
               </div>
             </div>
           </article>
+        </section>
+
+        <section
+          id="reading-plan-inline"
+          className="inline-plan-panel"
+          aria-labelledby="inline-plan-title"
+          hidden={!isPlanExpanded}
+          data-testid="section-inline-reading-plan"
+        >
+          <div className="inline-plan-heading">
+            <div>
+              <p className="card-label">YOUR READING RHYTHM</p>
+              <h2 id="inline-plan-title">{data.readingPlan ? scheduleOption?.name ?? "Reading Plan" : "30-Day Reading Plan"}</h2>
+              <p className="inline-plan-summary">
+                {data.readingPlan
+                  ? isRemainingPagePlan
+                    ? `${planTotalDays.toLocaleString()} days · ${readingPlanTotalPages.toLocaleString()} remaining pages · New-plan progress ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} · Begins at physical page ${data.readingPlan.startPage}; ${data.readingPlan.completedPagesBeforePlan?.toLocaleString()} pages already read · ${currentPhysicalCycleLabel}`
+                    : `${planTotalDays.toLocaleString()} days · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanTotalPages.toLocaleString()} total pages · Cumulative plan progress ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} · ${currentPhysicalCycleLabel}`
+                  : "A steady daily pace through all 30 Juz, with progress based on your logged reading and saved Juz checks."}
+              </p>
+            </div>
+            <span className="inline-plan-count">{planTotalDays.toLocaleString()} days</span>
+          </div>
+
+          <div className="plan-navigation" aria-label="Reading plan navigation">
+            <button
+              type="button"
+              className="plan-nav-button"
+              onClick={() => { setPlanWindowDay(1); setPlanJumpValue("1"); }}
+              disabled={visiblePlanStartDay <= 1}
+              aria-label="Go to first plan day"
+              data-testid="button-plan-first"
+            >
+              First
+            </button>
+            <button
+              type="button"
+              className="plan-nav-button"
+              onClick={() => {
+                const day = Math.max(1, visiblePlanStartDay - planWindowSize);
+                setPlanWindowDay(day);
+                setPlanJumpValue(String(day));
+              }}
+              disabled={visiblePlanStartDay <= 1}
+              aria-label="Show previous 12 plan days"
+              data-testid="button-plan-previous"
+            >
+              Previous
+            </button>
+            <form
+              className="plan-jump-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const requestedDay = Number(planJumpValue);
+                if (!Number.isFinite(requestedDay)) return;
+                const day = Math.max(1, Math.min(planTotalDays, Math.floor(requestedDay)));
+                setPlanWindowDay(day);
+                setPlanJumpValue(String(day));
+              }}
+            >
+              <label htmlFor="plan-day-jump">Jump to day</label>
+              <input
+                id="plan-day-jump"
+                type="number"
+                min="1"
+                max={planTotalDays}
+                step="1"
+                inputMode="numeric"
+                value={planJumpValue}
+                onChange={(event) => setPlanJumpValue(event.target.value)}
+                aria-label={`Jump to a day from 1 to ${planTotalDays}`}
+                data-testid="input-plan-day-jump"
+              />
+              <button type="submit" className="plan-nav-button plan-jump-submit" data-testid="button-plan-jump">
+                Go
+              </button>
+            </form>
+            <button
+              type="button"
+              className="plan-nav-button"
+              onClick={() => {
+                const day = Math.min(planTotalDays, visiblePlanStartDay + planWindowSize);
+                setPlanWindowDay(day);
+                setPlanJumpValue(String(day));
+              }}
+              disabled={visiblePlanStartDay + planWindowSize > planTotalDays}
+              aria-label="Show next 12 plan days"
+              data-testid="button-plan-next"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              className="plan-nav-button"
+              onClick={() => {
+                const day = Math.max(1, planTotalDays - planWindowSize + 1);
+                setPlanWindowDay(day);
+                setPlanJumpValue(String(day));
+              }}
+              disabled={visiblePlanStartDay + planWindowSize > planTotalDays}
+              aria-label="Go to final plan days"
+              data-testid="button-plan-last"
+            >
+              Last
+            </button>
+          </div>
+
+          <p className="plan-window-status" role="status" aria-live="polite" data-testid="status-plan-window">
+            Showing days {visiblePlanStartDay.toLocaleString()}–{Math.min(planTotalDays, visiblePlanStartDay + planWindowSize - 1).toLocaleString()} of {planTotalDays.toLocaleString()}
+          </p>
+
+          <div className="plan-scroll inline-plan-list" role="list" aria-label={`${data.readingPlan ? scheduleOption?.name ?? "Reading plan" : "Juz reading plan"} days`}>
+            {data.readingPlan ? visiblePlanPortions.map((portion) => {
+              const isCurrent = portion.day === readingPlanDay;
+              const linkedJuz = !isRemainingPagePlan && data.readingPlan?.scheduleId === "monthly-juz"
+                ? juzSchedule[portion.day - 1]
+                : undefined;
+              const isTicked = Boolean(linkedJuz && (data.juzCompleted ?? []).includes(linkedJuz.number));
+              const isComplete = isTicked || (
+                portion.cumulativeEndPage !== null
+                && readingPlanPagesLogged >= (
+                  portion.isRemainingPlan
+                    ? portion.cumulativeEndPage - (data.readingPlan?.completedPagesBeforePlan ?? 0)
+                    : portion.cumulativeEndPage
+                )
+              );
+              const statusText = portion.isRestDay
+                ? "Rest day"
+                : isComplete
+                  ? "Completed from logged progress"
+                  : isCurrent
+                    ? "Today"
+                    : `${portion.dailyPageTarget.toLocaleString()} pages suggested`;
+              return (
+                <div
+                  key={portion.day}
+                  className={`plan-row${isCurrent ? " is-current" : ""}`}
+                  role="listitem"
+                  aria-label={`Day ${portion.day}: ${statusText}`}
+                >
+                  <span className={`day-orange-pill${isCurrent ? "" : " day-muted-pill"}`}>
+                    DAY {portion.day.toLocaleString()}
+                  </span>
+                  <div className="plan-row-info">
+                    <strong>
+                      {portion.isRemainingPlan && !portion.isRestDay
+                        ? `${portion.dailyPageTarget.toLocaleString()} page-based pages`
+                        : portion.title}
+                    </strong>
+                    <span>
+                      {portion.isRestDay
+                        ? "Rest day · 0 pages scheduled"
+                        : portion.isRemainingPlan
+                          ? `Page-based portion · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`
+                          : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`}
+                    </span>
+                    {formatPlanDayDate(planStartDate, portion.day) && (
+                      <span className="plan-date">{formatPlanDayDate(planStartDate, portion.day)}</span>
+                    )}
+                  </div>
+                  <span className={`plan-status${isComplete ? " is-done" : ""}`} aria-label={statusText}>
+                    {portion.isRestDay ? "Rest" : isComplete ? "Completed" : isCurrent ? "Today" : `${portion.dailyPageTarget.toLocaleString()} pages`}
+                  </span>
+                  {linkedJuz && (
+                    <button
+                      type="button"
+                      className={`juz-check-btn${isTicked ? " is-done" : ""}`}
+                      onClick={() => toggleJuz(linkedJuz)}
+                      aria-pressed={isTicked}
+                      aria-label={isTicked ? `Untick Juz ${linkedJuz.number}` : `Mark Juz ${linkedJuz.number} complete`}
+                      data-testid={`button-juz-check-${linkedJuz.number}`}
+                    >
+                      {isTicked && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
+                    </button>
+                  )}
+                </div>
+              );
+            }) : juzSchedule.slice(visiblePlanStartDay - 1, visiblePlanStartDay - 1 + planWindowSize).map((juz) => {
+              const isCurrent = juz.number === activeDayNumber;
+              const isTicked = (data.juzCompleted ?? []).includes(juz.number);
+              const isComplete = isTicked || currentPage >= getMushafPage(juz.endSurahId, juz.endAyah);
+              const statusText = isTicked
+                ? "Completed with saved Juz check"
+                : currentPage >= getMushafPage(juz.endSurahId, juz.endAyah)
+                  ? "Completed from saved position"
+                  : isCurrent
+                    ? "Today"
+                    : `${juz.verseCount.toLocaleString()} Ayahs`;
+              return (
+                <div
+                  key={juz.number}
+                  className={`plan-row${isCurrent ? " is-current" : ""}`}
+                  role="listitem"
+                  aria-label={`Day ${juz.number}: ${statusText}`}
+                >
+                  <span className={`day-orange-pill${isCurrent ? "" : " day-muted-pill"}`}>DAY {juz.number}</span>
+                  <div className="plan-row-info">
+                    <strong>Juz {juz.number} · {juz.title}</strong>
+                    <span>{juz.rangeLabel}</span>
+                    {formatPlanDayDate(planStartDate, juz.number) && <span className="plan-date">{formatPlanDayDate(planStartDate, juz.number)}</span>}
+                  </div>
+                  <span className={`plan-status${isComplete ? " is-done" : ""}`} aria-label={statusText}>
+                    {isComplete ? "Completed" : isCurrent ? "Today" : `${juz.verseCount} Ayahs`}
+                  </span>
+                  <button
+                    type="button"
+                    className={`juz-check-btn${isTicked ? " is-done" : ""}`}
+                    onClick={() => toggleJuz(juz)}
+                    aria-pressed={isTicked}
+                    aria-label={isTicked ? `Untick Juz ${juz.number}` : `Mark Juz ${juz.number} complete`}
+                    data-testid={`button-juz-check-${juz.number}`}
+                  >
+                    {isTicked && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* THIRD ROW: CURRENT JOURNEY + PAGES LEFT TODAY */}
@@ -1736,121 +1999,6 @@ function App() {
               </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
-
-      {/* MODAL 5: FULL 30-DAY PLAN */}
-      <Dialog open={activeModal === "plan"} onOpenChange={(o) => !o && setActiveModal(null)}>
-        <DialogContent className="j-modal j-modal-wide" data-testid="dialog-full-plan">
-          <DialogTitle className="j-modal-title">
-            {data.readingPlan ? scheduleOption?.name ?? "Reading Plan" : "30-Day Reading Plan"}
-          </DialogTitle>
-          <DialogDescription className="j-modal-desc">
-            {data.readingPlan
-              ? isRemainingPagePlan
-                ? `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${readingPlanTotalPages.toLocaleString()} page-based remaining pages · New-plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} · Starts at physical page ${data.readingPlan.startPage}; ${data.readingPlan.completedPagesBeforePlan?.toLocaleString()} pages were already read`
-                : `${data.readingPlan.durationDays} ${data.readingPlan.durationDays === 1 ? "day" : "days"} · ${data.readingPlan.completions} ${data.readingPlan.completions === 1 ? "Khatm" : "Khatms"} · ${readingPlanTotalPages.toLocaleString()} total pages · Cumulative plan progress: ${readingPlanPagesLogged.toLocaleString()} / ${readingPlanTotalPages.toLocaleString()} pages · Current physical cycle: page ${currentPage} of ${TOTAL_MUSHAF_PAGES}`
-              : "Complete all 30 Juz of the Quran at a steady daily pace (20 pages per day across 5 prayers)."}
-          </DialogDescription>
-
-          <div className="plan-scroll">
-            {data.readingPlan && schedulePlanForModal ? (
-              schedulePlanForModal.portions.map((portion) => {
-                const isCurrent = portion.day === readingPlanDay;
-                const linkedJuz = !isRemainingPagePlan && data.readingPlan?.scheduleId === "monthly-juz"
-                  ? juzSchedule[portion.day - 1]
-                  : undefined;
-                const isTicked = Boolean(linkedJuz && (data.juzCompleted ?? []).includes(linkedJuz.number));
-                const isComplete = isTicked || (
-                  portion.cumulativeEndPage !== null
-                  && readingPlanPagesLogged >= (
-                    portion.isRemainingPlan
-                      ? portion.cumulativeEndPage - (data.readingPlan?.completedPagesBeforePlan ?? 0)
-                      : portion.cumulativeEndPage
-                  )
-                );
-                return (
-                  <div key={portion.day} className={`plan-row${isCurrent ? " is-current" : ""}`}>
-                    <span className={`day-orange-pill${isCurrent ? "" : " day-muted-pill"}`}>
-                      DAY {portion.day}
-                    </span>
-                    <div className="plan-row-info">
-                      <strong>
-                        {portion.isRemainingPlan && !portion.isRestDay
-                          ? `${portion.dailyPageTarget.toLocaleString()} page-based pages`
-                          : isMultiKhatmPlan && !portion.isRestDay
-                          ? `${portion.dailyPageTarget.toLocaleString()} pages across ${data.readingPlan?.completions} Khatms`
-                          : portion.title}
-                      </strong>
-                      <span>
-                        {portion.isRestDay
-                          ? "Rest day · 0 pages scheduled"
-                          : portion.isRemainingPlan
-                            ? `Page-based portion · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`
-                            : `Ayahs ${portion.rangeLabel} · ${portion.dailyPageTarget.toLocaleString()} suggested pages · ${formatPortionPageDetails(portion)}`}
-                      </span>
-                    </div>
-                    <span className={`plan-status${isComplete ? " is-done" : ""}`}>
-                      {portion.isRestDay
-                        ? "Rest"
-                        : isComplete
-                          ? "Completed"
-                          : isCurrent
-                            ? "Today"
-                            : `${portion.dailyPageTarget} pages`}
-                    </span>
-                    {linkedJuz && (
-                      <button
-                        type="button"
-                        className={`juz-check-btn${isTicked ? " is-done" : ""}`}
-                        onClick={() => toggleJuz(linkedJuz)}
-                        aria-pressed={isTicked}
-                        aria-label={isTicked ? `Untick Juz ${linkedJuz.number}` : `Mark Juz ${linkedJuz.number} complete`}
-                        data-testid={`button-juz-check-${linkedJuz.number}`}
-                      >
-                        {isTicked && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
-                      </button>
-                    )}
-                  </div>
-                );
-              })
-            ) : data.readingPlan ? (
-              <p className="contemplate-copy">
-                This plan has {data.readingPlan.durationDays.toLocaleString()} days. Its daily target is shown on the dashboard; the full list is too large to display at once.
-              </p>
-            ) : (
-              juzSchedule.map((juz) => {
-                const isCurrent = juz.number === activeDayNumber;
-                const isTicked = (data.juzCompleted ?? []).includes(juz.number);
-                const isComplete = isTicked
-                  || currentPage >= getMushafPage(juz.endSurahId, juz.endAyah);
-                return (
-                  <div key={juz.number} className={`plan-row${isCurrent ? " is-current" : ""}`}>
-                    <span className={`day-orange-pill${isCurrent ? "" : " day-muted-pill"}`}>
-                      DAY {juz.number}
-                    </span>
-                    <div className="plan-row-info">
-                      <strong>Juz {juz.number} · {juz.title}</strong>
-                      <span>{juz.rangeLabel}</span>
-                    </div>
-                    <span className={`plan-status${isComplete ? " is-done" : ""}`}>
-                      {isComplete ? "Completed" : isCurrent ? "Today" : `${juz.verseCount} Ayahs`}
-                    </span>
-                    <button
-                      type="button"
-                      className={`juz-check-btn${isTicked ? " is-done" : ""}`}
-                      onClick={() => toggleJuz(juz)}
-                      aria-pressed={isTicked}
-                      aria-label={isTicked ? `Untick Juz ${juz.number}` : `Mark Juz ${juz.number} complete`}
-                      data-testid={`button-juz-check-${juz.number}`}
-                    >
-                      {isTicked && <Check size={14} strokeWidth={2.6} aria-hidden="true" />}
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
         </DialogContent>
       </Dialog>
 
