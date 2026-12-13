@@ -36,7 +36,6 @@ import {
   MAX_READING_PLAN_DAYS,
   SCHEDULE_OPTIONS,
   type DailyPortion,
-  type ScheduleId,
 } from "@/lib/reading-schedules";
 import {
   applySalatReadingChange,
@@ -263,6 +262,7 @@ type ActiveModal =
   | "contemplate"
   | "settings"
   | "profile";
+type ScheduleChangeStep = "selecting" | "choosing" | "confirming-reset" | null;
 
 function App() {
   const { data, error, needsOnboarding, update, reset, importData } = useWirdyData();
@@ -380,6 +380,9 @@ function App() {
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [search, setSearch] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [scheduleChangeStep, setScheduleChangeStep] = useState<ScheduleChangeStep>(null);
+  const [pendingScheduleSelection, setPendingScheduleSelection] = useState<ReadingPlanSelection | null>(null);
+  const [scheduleFlowNotice, setScheduleFlowNotice] = useState("");
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
   const [planWindowDay, setPlanWindowDay] = useState(1);
   const [planJumpValue, setPlanJumpValue] = useState("");
@@ -443,37 +446,30 @@ function App() {
   // Settings modal state
   const [goalStartInput, setGoalStartInput] = useState(data.goalStartDate ?? "");
   const [targetInputs, setTargetInputs] = useState(data.portionTargets.map(String));
-  const [scheduleChoice, setScheduleChoice] = useState<ScheduleId>(
-    data.readingPlan?.scheduleId ?? "29-day-surah",
-  );
-  const [customPlanDurationInput, setCustomPlanDurationInput] = useState(
-    String(data.readingPlan?.durationDays ?? 30),
-  );
-  const [customPlanCompletionsInput, setCustomPlanCompletionsInput] = useState(
-    String(data.readingPlan?.completions ?? 1),
-  );
   const [settingsNotice, setSettingsNotice] = useState("");
-  const [scheduleChangeNotice, setScheduleChangeNotice] = useState("");
-  const settingsScheduleOption = SCHEDULE_OPTIONS.find((option) => option.id === scheduleChoice);
-  const settingsPlanDurationDays = scheduleChoice === "custom"
-    ? Number(customPlanDurationInput)
-    : settingsScheduleOption?.defaultDurationDays ?? 30;
-  const settingsPlanCompletions = scheduleChoice === "custom"
-    ? Number(customPlanCompletionsInput)
-    : 1;
-  const settingsPlanInputsValid = Number.isSafeInteger(settingsPlanDurationDays)
-    && settingsPlanDurationDays >= 1
-    && settingsPlanDurationDays <= MAX_READING_PLAN_DAYS
-    && Number.isSafeInteger(settingsPlanCompletions)
-    && settingsPlanCompletions >= 1
-    && Number.isSafeInteger(TOTAL_MUSHAF_PAGES * settingsPlanCompletions)
-    && Number.isSafeInteger(TOTAL_MUSHAF_PAGES * settingsPlanCompletions * settingsPlanDurationDays);
-  const settingsPlanTargetPages = settingsPlanInputsValid
-    ? TOTAL_MUSHAF_PAGES * settingsPlanCompletions
+  const pendingScheduleOption = pendingScheduleSelection
+    ? SCHEDULE_OPTIONS.find((option) => option.id === pendingScheduleSelection.scheduleId)
+    : undefined;
+  const pendingPlanInputsValid = Boolean(
+    pendingScheduleSelection
+    && Number.isSafeInteger(pendingScheduleSelection.durationDays)
+    && pendingScheduleSelection.durationDays >= 1
+    && pendingScheduleSelection.durationDays <= MAX_READING_PLAN_DAYS
+    && Number.isSafeInteger(pendingScheduleSelection.completions)
+    && pendingScheduleSelection.completions >= 1
+    && Number.isSafeInteger(TOTAL_MUSHAF_PAGES * pendingScheduleSelection.completions)
+    && Number.isSafeInteger(
+      TOTAL_MUSHAF_PAGES
+      * pendingScheduleSelection.completions
+      * pendingScheduleSelection.durationDays,
+    ),
+  );
+  const pendingPlanTargetPages = pendingPlanInputsValid && pendingScheduleSelection
+    ? TOTAL_MUSHAF_PAGES * pendingScheduleSelection.completions
     : 0;
-  const remainingPlanPreview = settingsPlanInputsValid
+  const pendingRemainingPlanPreview = pendingPlanInputsValid
     ? calculateRemainingPagePlan(
-        settingsPlanTargetPages,
+        pendingPlanTargetPages,
         getCumulativeReadingPlanPagesLogged(data),
         currentPage,
       )
@@ -743,9 +739,6 @@ function App() {
       if (ok) {
         setGoalStartInput(parsed.goalStartDate ?? "");
         setTargetInputs(parsed.portionTargets.map(String));
-        setScheduleChoice(parsed.readingPlan?.scheduleId ?? "29-day-surah");
-        setCustomPlanDurationInput(String(parsed.readingPlan?.durationDays ?? 30));
-        setCustomPlanCompletionsInput(String(parsed.readingPlan?.completions ?? 1));
       }
     } catch (err) {
       setSettingsNotice(err instanceof Error ? err.message : "Could not read backup file.");
@@ -765,44 +758,88 @@ function App() {
   const openSettings = () => {
     setGoalStartInput(data.goalStartDate ?? "");
     setTargetInputs(data.portionTargets.map(String));
-    setScheduleChoice(data.readingPlan?.scheduleId ?? "29-day-surah");
-    setCustomPlanDurationInput(String(data.readingPlan?.durationDays ?? 30));
-    setCustomPlanCompletionsInput(String(data.readingPlan?.completions ?? 1));
     setSettingsNotice("");
-    setScheduleChangeNotice("");
     setActiveModal("settings");
   };
 
-  const handleRecalculateRemainingPlan = () => {
-    const option = SCHEDULE_OPTIONS.find((schedule) => schedule.id === scheduleChoice);
-    if (!option || !settingsPlanInputsValid || !remainingPlanPreview) {
-      setScheduleChangeNotice("Choose a valid schedule duration and Khatm count.");
+  const openScheduleSelection = () => {
+    setPendingScheduleSelection(null);
+    setScheduleFlowNotice("");
+    setActiveModal(null);
+    setScheduleChangeStep("selecting");
+  };
+
+  const handleKeepHistoryAndRecalculate = () => {
+    const selection = pendingScheduleSelection;
+    if (!selection || !pendingPlanInputsValid || !pendingRemainingPlanPreview) {
+      setScheduleFlowNotice("Choose a valid schedule duration and Khatm count.");
       return;
     }
-    if (remainingPlanPreview.remainingPages === 0) {
-      setScheduleChangeNotice(
-        `The selected ${settingsPlanCompletions === 1 ? "Khatm" : `${settingsPlanCompletions} Khatms`} is already complete at the current position. No plan was changed.`,
+    if (pendingRemainingPlanPreview.remainingPages === 0) {
+      setScheduleFlowNotice(
+        "This plan is already complete at your current position. No plan was changed. Choose “Start from scratch” if you want to begin this schedule again.",
       );
       return;
     }
 
-    const selection: ReadingPlanSelection = {
-      scheduleId: option.id,
-      scheduleType: option.type,
-      startDate: today,
-      durationDays: settingsPlanDurationDays,
-      completions: settingsPlanCompletions,
-      remainingPages: remainingPlanPreview.remainingPages,
-      startPage: remainingPlanPreview.startPage,
-      completedPagesBeforePlan: remainingPlanPreview.completedPages,
+    const remainingSelection: ReadingPlanSelection = {
+      ...selection,
+      remainingPages: pendingRemainingPlanPreview.remainingPages,
+      startPage: pendingRemainingPlanPreview.startPage,
+      completedPagesBeforePlan: pendingRemainingPlanPreview.completedPages,
       segmentId: newId(),
       baselineSalatPages: getBaselineSalatPages(data.readingEntries),
     };
-    update((current) => ({ ...current, readingPlan: selection }));
-    setScheduleChangeNotice(
-      `Saved ${remainingPlanPreview.remainingPages.toLocaleString()} remaining pages over ${settingsPlanDurationDays} days, starting at physical page ${remainingPlanPreview.startPage}. Existing reading records and bookmarks were kept.`,
+    update((current) => ({ ...current, readingPlan: remainingSelection }));
+    setScheduleChangeStep(null);
+    setPendingScheduleSelection(null);
+    setScheduleFlowNotice("");
+    setToastMessage(
+      `Saved ${pendingRemainingPlanPreview.remainingPages.toLocaleString()} remaining pages over ${selection.durationDays} days, starting at physical page ${pendingRemainingPlanPreview.startPage}. Existing reading records and bookmarks were kept.`,
     );
   };
+
+  const handleStartFreshWithSelectedPlan = () => {
+    if (!pendingScheduleSelection) return;
+    const freshData: WirdyData = {
+      ...EMPTY_DATA,
+      goalStartDate: pendingScheduleSelection.startDate,
+      portionTargets: [...EMPTY_DATA.portionTargets],
+      readingPlan: pendingScheduleSelection,
+    };
+    if (!importData(freshData)) {
+      setScheduleFlowNotice("MyWirdy could not save the new plan. Your existing data was not cleared.");
+      return;
+    }
+    setGoalStartInput(pendingScheduleSelection.startDate);
+    setTargetInputs(freshData.portionTargets.map(String));
+    setScheduleChangeStep(null);
+    setPendingScheduleSelection(null);
+    setScheduleFlowNotice("");
+    setToastMessage("Started the selected schedule from scratch. Previous MyWirdy data was cleared from this browser.");
+  };
+
+  const closeScheduleChangeFlow = () => {
+    setScheduleChangeStep(null);
+    setPendingScheduleSelection(null);
+    setScheduleFlowNotice("");
+  };
+
+  const initialScheduleSelection: ReadingPlanSelection = data.readingPlan
+    ? {
+        scheduleId: data.readingPlan.scheduleId,
+        scheduleType: data.readingPlan.scheduleType,
+        startDate: today,
+        durationDays: data.readingPlan.durationDays,
+        completions: data.readingPlan.completions,
+      }
+    : {
+        scheduleId: "29-day-surah",
+        scheduleType: "surah-grouped",
+        startDate: today,
+        durationDays: SCHEDULE_OPTIONS.find((option) => option.id === "29-day-surah")?.defaultDurationDays ?? 29,
+        completions: 1,
+      };
 
   const visibleSurahs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -843,6 +880,21 @@ function App() {
         onComplete={(readingPlan: ReadingPlanSelection) =>
           update((current) => ({ ...current, readingPlan }))
         }
+      />
+    );
+  }
+
+  if (scheduleChangeStep === "selecting") {
+    return (
+      <ReadingPlanOnboarding
+        changeMode
+        initialSelection={pendingScheduleSelection ?? initialScheduleSelection}
+        onCancel={closeScheduleChangeFlow}
+        onComplete={(selection) => {
+          setPendingScheduleSelection(selection);
+          setScheduleFlowNotice("");
+          setScheduleChangeStep("choosing");
+        }}
       />
     );
   }
@@ -2049,97 +2101,18 @@ function App() {
           <section className="j-modal-section" data-testid="settings-reading-plan">
             <p className="card-label">CHANGE READING PLAN</p>
             <p className="settings-plan-copy">
-              Recalculate only the pages still unread from your current Quran position. This replaces the saved schedule settings, not your journal.
-            </p>
-            <label className="j-field">
-              <span>New schedule</span>
-              <select
-                value={scheduleChoice}
-                onChange={(event) => {
-                  setScheduleChoice(event.target.value as ScheduleId);
-                  setScheduleChangeNotice("");
-                }}
-                data-testid="select-settings-schedule"
-              >
-                {SCHEDULE_OPTIONS.map((option) => (
-                  <option key={option.id} value={option.id}>{option.name}</option>
-                ))}
-              </select>
-            </label>
-            {scheduleChoice === "custom" && (
-              <div className="settings-plan-grid">
-                <label className="j-field">
-                  <span>Duration in days</span>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={customPlanDurationInput}
-                    onChange={(event) => {
-                      setCustomPlanDurationInput(event.target.value);
-                      setScheduleChangeNotice("");
-                    }}
-                    data-testid="input-settings-plan-duration"
-                  />
-                </label>
-                <label className="j-field">
-                  <span>Total Khatms</span>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={customPlanCompletionsInput}
-                    onChange={(event) => {
-                      setCustomPlanCompletionsInput(event.target.value);
-                      setScheduleChangeNotice("");
-                    }}
-                    data-testid="input-settings-plan-completions"
-                  />
-                </label>
-              </div>
-            )}
-            {settingsPlanInputsValid && remainingPlanPreview ? (
-              <div className="settings-plan-preview" data-testid="text-settings-plan-preview">
-                <p>
-                  Current position: Page {currentPage} of {TOTAL_MUSHAF_PAGES}. The new plan starts at physical page {remainingPlanPreview.startPage}.
-                </p>
-                <p>
-                  Target: {remainingPlanPreview.targetPages.toLocaleString()} pages · Already read: {remainingPlanPreview.completedPages.toLocaleString()} · Remaining: {remainingPlanPreview.remainingPages.toLocaleString()}.
-                </p>
-                {remainingPlanPreview.remainingPages > 0 ? (
-                  <p>
-                    The new duration distributes only those remaining pages. Its daily portions are page-based; original full-plan Surah/Juz groupings will not be reused.
-                  </p>
-                ) : (
-                  <p role="status">
-                    This selected completion target is already complete at your current position. No new plan will be applied.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="j-error" role="alert">
-                Enter a duration from 1 to {MAX_READING_PLAN_DAYS.toLocaleString()} days and a valid positive Khatm count.
-              </p>
-            )}
-            <p className="settings-plan-preservation">
-              Applying this change keeps all reading history, saved positions, notes, Salah checks and page records, audio bookmarks, and existing progress. Previously logged pages are the baseline, not new progress. No reset or deletion is performed.
+              Reopen the schedule-selection screen, choose one of the four plans, then decide whether to start fresh or keep your records and use the remaining pages.
             </p>
             <div className="j-modal-actions">
               <button
                 type="button"
                 className="pill-btn pill-primary"
-                onClick={handleRecalculateRemainingPlan}
-                disabled={!settingsPlanInputsValid || !remainingPlanPreview || remainingPlanPreview.remainingPages === 0}
-                data-testid="button-apply-remaining-plan"
+                onClick={openScheduleSelection}
+                data-testid="button-open-schedule-selection"
               >
-                <span>Apply Remaining Plan</span>
+                <span>Choose a new schedule</span>
               </button>
             </div>
-            {scheduleChangeNotice && (
-              <p className="j-status" role="status" data-testid="status-schedule-change">
-                {scheduleChangeNotice}
-              </p>
-            )}
           </section>
 
           <div className="j-modal-section">
@@ -2165,6 +2138,126 @@ function App() {
               <a href="https://quran.com" target="_blank" rel="noreferrer">Quran.com</a>.
             </p>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={scheduleChangeStep === "choosing" || scheduleChangeStep === "confirming-reset"}
+        onOpenChange={(open) => !open && closeScheduleChangeFlow()}
+      >
+        <DialogContent className="j-modal j-modal-wide" data-testid="dialog-schedule-change">
+          {scheduleChangeStep === "choosing" ? (
+            <>
+              <DialogTitle className="j-modal-title">How should this schedule begin?</DialogTitle>
+              <DialogDescription className="j-modal-desc">
+                You selected {pendingScheduleOption?.name ?? "a new reading schedule"}. Choose whether to start over or keep all existing records.
+              </DialogDescription>
+              {pendingScheduleSelection && pendingRemainingPlanPreview && (
+                <div className="schedule-choice-summary" data-testid="text-schedule-choice-preview">
+                  <p>
+                    {pendingScheduleSelection.durationDays} days · {pendingScheduleSelection.completions} {pendingScheduleSelection.completions === 1 ? "Khatm" : "Khatms"} · Starts {formatDate(pendingScheduleSelection.startDate)}
+                  </p>
+                  <p>
+                    Current position: Page {currentPage || "not set"} of {TOTAL_MUSHAF_PAGES}. Keeping history would start at page {pendingRemainingPlanPreview.startPage} with {pendingRemainingPlanPreview.remainingPages.toLocaleString()} pages remaining.
+                  </p>
+                  <p>
+                    Remaining-page schedules use page-based daily portions rather than the original full-plan Surah/Juz groupings.
+                  </p>
+                </div>
+              )}
+              {pendingRemainingPlanPreview?.remainingPages === 0 && (
+                <p className="j-status" role="status" data-testid="status-schedule-already-complete">
+                  This plan is already complete at your current position. Keeping history will not restart it; choose “Start from scratch” if you want to begin again.
+                </p>
+              )}
+              {scheduleFlowNotice && (
+                <p className="j-status" role="alert" data-testid="status-schedule-flow">
+                  {scheduleFlowNotice}
+                </p>
+              )}
+              <div className="schedule-change-actions">
+                <button
+                  type="button"
+                  className="pill-btn pill-danger"
+                  onClick={() => {
+                    setScheduleFlowNotice("");
+                    setScheduleChangeStep("confirming-reset");
+                  }}
+                  data-testid="button-start-schedule-from-scratch"
+                >
+                  Start from scratch
+                </button>
+                <button
+                  type="button"
+                  className="pill-btn pill-primary"
+                  onClick={handleKeepHistoryAndRecalculate}
+                  disabled={!pendingPlanInputsValid || !pendingRemainingPlanPreview || pendingRemainingPlanPreview.remainingPages === 0}
+                  data-testid="button-keep-history-recalculate"
+                >
+                  Keep records and recalculate
+                </button>
+              </div>
+              <button
+                type="button"
+                className="text-chevron-btn"
+                onClick={() => {
+                  setScheduleFlowNotice("");
+                  setScheduleChangeStep("selecting");
+                }}
+                data-testid="button-back-to-schedule-selection"
+              >
+                Choose a different schedule
+              </button>
+            </>
+          ) : (
+            <>
+              <DialogTitle className="j-modal-title">Confirm starting from scratch</DialogTitle>
+              <DialogDescription className="j-modal-desc">
+                This permanently replaces the MyWirdy data saved in this browser. Download a backup first if you may want these records later.
+              </DialogDescription>
+              <div className="reset-data-list" data-testid="list-data-cleared-on-restart">
+                <p>Starting fresh will delete:</p>
+                <ul>
+                  <li>Reading history and notes</li>
+                  <li>Audio bookmarks, timestamps, and notes</li>
+                  <li>Salah checks and recorded page counts</li>
+                  <li>Juz completion checks</li>
+                  <li>Saved Quran position and derived progress</li>
+                  <li>Custom Salah targets and reminder settings</li>
+                  <li>The previous reading plan and its progress baseline</li>
+                </ul>
+                <p>
+                  The schedule you selected and its start date will be kept. JSON backup files downloaded outside MyWirdy will not be deleted.
+                </p>
+              </div>
+              {scheduleFlowNotice && (
+                <p className="j-error" role="alert" data-testid="status-schedule-flow">
+                  {scheduleFlowNotice}
+                </p>
+              )}
+              <div className="schedule-change-actions">
+                <button
+                  type="button"
+                  className="pill-btn pill-secondary"
+                  onClick={() => {
+                    setScheduleFlowNotice("");
+                    setScheduleChangeStep("choosing");
+                  }}
+                  data-testid="button-cancel-fresh-start"
+                >
+                  Cancel and keep my data
+                </button>
+                <button
+                  type="button"
+                  className="pill-btn pill-danger"
+                  onClick={handleStartFreshWithSelectedPlan}
+                  data-testid="button-confirm-fresh-start"
+                >
+                  Delete saved data and start fresh
+                </button>
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

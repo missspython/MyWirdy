@@ -58,6 +58,30 @@
   letter-spacing: 0.15em;
 }
 
+.rpo-cancel {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid var(--rpo-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rpo-taupe);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rpo-cancel:hover {
+  border-color: rgba(244, 122, 31, 0.46);
+  color: var(--rpo-espresso);
+}
+
+.rpo-cancel:focus-visible {
+  outline: 2px solid var(--rpo-orange);
+  outline-offset: 3px;
+}
+
 .rpo-layout {
   display: grid;
   grid-template-columns: minmax(250px, 0.78fr) minmax(0, 1.22fr);
@@ -563,6 +587,12 @@
   .rpo-brand-caption {
     font-size: 0.57rem;
     letter-spacing: 0.11em;
+  }
+
+  .rpo-cancel {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 0.72rem;
   }
 
   .rpo-layout {

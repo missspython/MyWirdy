@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Check, Clock3, Sparkles } from "lucide-react";
-import { SCHEDULE_OPTIONS } from "../lib/reading-schedules";
-import type { ReadingPlanSelection } from "../lib/wirdy-data";
+import { MAX_READING_PLAN_DAYS, SCHEDULE_OPTIONS } from "../lib/reading-schedules";
+import { TOTAL_MUSHAF_PAGES, type ReadingPlanSelection } from "../lib/wirdy-data";
 import "./reading-plan-onboarding.css";
 
 type Props = {
   onComplete(selection: ReadingPlanSelection): void;
+  initialSelection?: Pick<ReadingPlanSelection, "scheduleId" | "scheduleType" | "durationDays" | "completions" | "startDate">;
+  onCancel?: () => void;
+  changeMode?: boolean;
 };
 
 const durationPresets = [7, 14, 30, 60, 90, 180, 365] as const;
@@ -20,13 +23,38 @@ function isPositiveWholeNumber(value: string) {
   return /^\d+$/.test(value.trim()) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
 
-export function ReadingPlanOnboarding({ onComplete }: Props) {
-  const [scheduleId, setScheduleId] = useState<ReadingPlanSelection["scheduleId"] | "">("");
-  const [startDate, setStartDate] = useState(todayLocalDate);
-  const [durationChoice, setDurationChoice] = useState<string>("30");
-  const [completionChoice, setCompletionChoice] = useState<string>("1");
-  const [customDuration, setCustomDuration] = useState("");
-  const [customCompletions, setCustomCompletions] = useState("");
+export function ReadingPlanOnboarding({
+  onComplete,
+  initialSelection,
+  onCancel,
+  changeMode = false,
+}: Props) {
+  const initialDurationIsPreset = initialSelection
+    ? durationPresets.includes(initialSelection.durationDays as (typeof durationPresets)[number])
+    : true;
+  const initialCompletionsIsPreset = initialSelection
+    ? completionPresets.includes(initialSelection.completions as (typeof completionPresets)[number])
+    : true;
+  const [scheduleId, setScheduleId] = useState<ReadingPlanSelection["scheduleId"] | "">(
+    initialSelection?.scheduleId ?? "",
+  );
+  const [startDate, setStartDate] = useState(initialSelection?.startDate ?? todayLocalDate());
+  const [durationChoice, setDurationChoice] = useState<string>(
+    initialSelection
+      ? initialDurationIsPreset ? String(initialSelection.durationDays) : "custom"
+      : "30",
+  );
+  const [completionChoice, setCompletionChoice] = useState<string>(
+    initialSelection
+      ? initialCompletionsIsPreset ? String(initialSelection.completions) : "custom"
+      : "1",
+  );
+  const [customDuration, setCustomDuration] = useState(
+    initialSelection && !initialDurationIsPreset ? String(initialSelection.durationDays) : "",
+  );
+  const [customCompletions, setCustomCompletions] = useState(
+    initialSelection && !initialCompletionsIsPreset ? String(initialSelection.completions) : "",
+  );
   const [error, setError] = useState("");
 
   const selectedSchedule = SCHEDULE_OPTIONS.find((option) => option.id === scheduleId);
@@ -63,6 +91,24 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
       completions = 1;
     }
 
+    if (
+      !Number.isSafeInteger(durationDays)
+      || durationDays < 1
+      || durationDays > MAX_READING_PLAN_DAYS
+    ) {
+      setError(`Choose a duration from 1 to ${MAX_READING_PLAN_DAYS.toLocaleString()} days.`);
+      return;
+    }
+    if (
+      !Number.isSafeInteger(completions)
+      || completions < 1
+      || !Number.isSafeInteger(TOTAL_MUSHAF_PAGES * completions)
+      || !Number.isSafeInteger(TOTAL_MUSHAF_PAGES * completions * durationDays)
+    ) {
+      setError("Enter a valid positive number of Quran completions.");
+      return;
+    }
+
     onComplete({
       scheduleId: selectedSchedule.id,
       scheduleType: selectedSchedule.type,
@@ -80,6 +126,11 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
           <span className="rpo-brand-name">MyWirdy</span>
           <span className="rpo-brand-divider" aria-hidden="true" />
           <span className="rpo-brand-caption">A PRIVATE QURAN JOURNAL</span>
+          {onCancel && (
+            <button type="button" className="rpo-cancel" onClick={onCancel} data-testid="button-cancel-schedule-selection">
+              Back to dashboard
+            </button>
+          )}
         </header>
 
         <div className="rpo-layout">
@@ -91,8 +142,14 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
               <span className="rpo-orbit-dot" />
             </div>
             <p className="rpo-eyebrow"><span /> YOUR READING PRACTICE</p>
-            <h1 id="rpo-title">Choose{" "}<br />Your Path</h1>
-            <p className="rpo-subtitle">Select a reading schedule to begin your journey through the Quran.</p>
+            <h1 id="rpo-title">
+              {changeMode ? <>Choose a New{" "}<br />Path</> : <>Choose{" "}<br />Your Path</>}
+            </h1>
+            <p className="rpo-subtitle">
+              {changeMode
+                ? "Select a new schedule, then choose how to handle your existing reading records."
+                : "Select a reading schedule to begin your journey through the Quran."}
+            </p>
             <div className="rpo-intro-rule" />
             <div className="rpo-personal-note">
               <Sparkles size={15} strokeWidth={1.8} aria-hidden="true" />
@@ -257,13 +314,15 @@ export function ReadingPlanOnboarding({ onComplete }: Props) {
             )}
 
             <p className="rpo-settings-note" data-testid="text-settings-note">
-              You can change your reading schedule later in Settings.
+              {changeMode
+                ? "Your current data will not change until you choose and confirm how to continue."
+                : "You can change your reading schedule later in Settings."}
             </p>
 
             {error && <p className="rpo-error" role="alert" data-testid="status-onboarding-error">{error}</p>}
 
             <button className="rpo-submit" type="submit" data-testid="button-begin-reading">
-              <span>Begin my reading</span>
+              <span>{changeMode ? "Continue to plan options" : "Begin my reading"}</span>
               <span className="rpo-submit-arrow" aria-hidden="true"><ArrowRight size={17} strokeWidth={1.8} /></span>
             </button>
           </form>

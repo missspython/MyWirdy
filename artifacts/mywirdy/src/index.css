@@ -990,6 +990,47 @@ textarea:focus-visible {
   line-height: 1.55;
 }
 
+.schedule-choice-summary,
+.reset-data-list {
+  padding: 13px 15px;
+  border: 1px solid var(--border-warm);
+  border-radius: 13px;
+  background: var(--bg-card);
+  color: var(--taupe-dark);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.schedule-choice-summary p,
+.reset-data-list p {
+  margin: 0;
+}
+
+.schedule-choice-summary p + p,
+.reset-data-list p + p {
+  margin-top: 7px;
+}
+
+.reset-data-list ul {
+  margin: 8px 0;
+  padding-left: 21px;
+}
+
+.reset-data-list li + li {
+  margin-top: 4px;
+}
+
+.schedule-change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.schedule-change-actions > button {
+  min-height: 42px;
+}
+
 .settings-plan-preview {
   display: flex;
   flex-direction: column;
@@ -1687,6 +1728,14 @@ textarea:focus-visible {
 
   .salat-settings-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  .schedule-change-actions {
+    flex-direction: column;
+  }
+
+  .schedule-change-actions > button {
+    justify-content: center;
   }
 
   .inline-plan-panel {
