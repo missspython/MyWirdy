@@ -137,7 +137,7 @@ export function ReadingPlanOnboarding({
           <span className="rpo-brand-mark" aria-hidden="true"><BookOpen size={19} strokeWidth={1.8} /></span>
           <span className="rpo-brand-name">MyWirdy</span>
           <span className="rpo-brand-divider" aria-hidden="true" />
-          <span className="rpo-brand-caption">A PRIVATE QURAN JOURNAL</span>
+          <span className="rpo-brand-caption">My Wird. My pace. My Quran journey.</span>
           {onCancel && (
             <button type="button" className="rpo-cancel" onClick={onCancel} data-testid="button-cancel-schedule-selection">
               Back to dashboard
